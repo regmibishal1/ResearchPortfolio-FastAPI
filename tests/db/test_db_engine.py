@@ -2,6 +2,8 @@
 failed writes roll back, connections go back to the pool, dead connections
 are replaced, statement timeouts apply, and each login can only do what its
 role allows."""
+import io
+import logging
 import time
 
 import anyio
@@ -10,6 +12,7 @@ from sqlalchemy import exc, text
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 from src import database
+from src.logging_config import build_handler
 
 # More than pool_size + max_overflow, so a leaked connection would show up
 # as a pool timeout.
@@ -68,6 +71,33 @@ def test_a_failed_stocks_ingest_rolls_back_and_keeps_the_old_snapshot(api, st_pa
     assert latest["run"]["run_timestamp_utc"] == "2026-11-01T06:00:00Z"
     assert len(api.get("/stocks/companies").json()["companies"]) == 3
     assert len(api.get("/stocks/track-record").json()["points"]) == 2
+
+
+def test_a_failed_ingest_is_logged_without_the_row_postgres_quotes(api, wc_payload):
+    api.ingest("worldcup", wc_payload())
+    bad = wc_payload(timestamp="2026-06-20T23:00:00+00:00")
+    bad["team_probabilities"].append(dict(bad["team_probabilities"][0]))
+    team = bad["team_probabilities"][0]["team"]
+
+    stream = io.StringIO()
+    handler = build_handler(stream)
+    logging.getLogger().addHandler(handler)
+    try:
+        assert api.ingest("worldcup", bad).status_code == 500
+    finally:
+        logging.getLogger().removeHandler(handler)
+    log = stream.getvalue()
+
+    # Postgres reports 'Key (run_id, team)=(1, <team>) already exists.'
+    assert "Unhandled exception | POST /worldcup/ingest" in log
+    assert team not in log
+    assert "DETAIL" not in log
+    assert "already exists" not in log
+    assert "database error text withheld from the log" in log
+    assert "sqlalchemy.exc.IntegrityError" in log
+    assert "asyncpg.exceptions.UniqueViolationError" in log
+    assert "sqlstate 23505" in log
+    assert "table team_probabilities" in log
 
 
 def test_reads_give_their_connection_back_and_leave_no_open_transaction(api, pg, wc_payload):
