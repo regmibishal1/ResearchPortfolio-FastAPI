@@ -113,6 +113,19 @@ pytest tests/ -v
 
 Smoke tests cover app startup, `/health`, request-ID propagation, the API key and admin gates, the production defaults (no public docs, a narrow CORS policy) and the JWT check. They run without a database and execute in CI on every pull request. A missing API key or bearer token gets `401`; a wrong one gets `403`.
 
+#### Database tests
+
+`tests/db/` runs the World Cup, stocks and admin dashboard queries against a real PostgreSQL: it builds the schema with the Alembic migrations, ingests snapshots through the admin endpoints, reads them back through every public route, and checks rollback on a failed ingest, connection recovery, statement timeouts and the reader/writer role limits. Without `TEST_DATABASE_URL` these tests are skipped, which is what happens in CI. To run them, start a throwaway server and point the variable at it with a superuser URL; each run creates its own database and login users and drops them afterwards:
+
+```bash
+PGPASS="$(openssl rand -hex 16)"
+docker run --rm -d --name rp-test-db -p 127.0.0.1:55432:5432 \
+  -e POSTGRES_PASSWORD="$PGPASS" postgres:16.15-alpine
+# wait until "docker exec rp-test-db pg_isready" reports accepting connections
+TEST_DATABASE_URL="postgresql+asyncpg://postgres:$PGPASS@localhost:55432/postgres" pytest tests/ -v
+docker stop rp-test-db
+```
+
 ## Docker
 
 ```bash
