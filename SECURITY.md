@@ -28,3 +28,6 @@ came back.
   ingest routes have a connection that can write.
 - Each request is logged with its method, path, status, time taken, client IP and a request
   id. Request bodies, tokens and API keys are never logged.
+- When a database statement fails, the log records where it failed, the error type and the
+  names PostgreSQL reports (SQLSTATE, table, column, constraint). The error text itself is
+  left out, because PostgreSQL quotes the offending row in it.

@@ -12,8 +12,10 @@ Every engine comes from _make_engine:
   - Short connect, pool and statement timeouts, so a stalled Postgres (for
     example one waiting on a migration lock) fails requests in seconds
     instead of holding them for half a minute.
-  - hide_parameters keeps bound values (payload rows) out of error messages,
-    which end up in the logs.
+  - hide_parameters keeps bound values (payload rows) out of SQLAlchemy's
+    own error text. PostgreSQL's messages can still quote a row, so the
+    logging filter in logging_config.py withholds database error text
+    from the log altogether.
 """
 
 from collections.abc import AsyncGenerator
