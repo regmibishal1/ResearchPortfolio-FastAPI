@@ -18,8 +18,12 @@ Numeric12_5 = Annotated[float, Field(allow_inf_nan=False, ge=-9_999_999, le=9_99
 # Numeric(7, 1): at most 6 digits before the point.
 Numeric7_1 = Annotated[float, Field(allow_inf_nan=False, ge=-999_999, le=999_999)]
 
-# Postgres integer.
-Int32 = Annotated[int, Field(ge=-2_147_483_648, le=2_147_483_647)]
+# Postgres integer. Each lower bound lives in its own type: a second Field()
+# on the attribute would replace these bounds rather than add to them.
+INT32_MAX = 2_147_483_647
+Int32 = Annotated[int, Field(ge=-INT32_MAX - 1, le=INT32_MAX)]
+Count = Annotated[int, Field(ge=0, le=INT32_MAX)]
+PositiveCount = Annotated[int, Field(gt=0, le=INT32_MAX)]
 
 
 def _plain_json(value: dict) -> dict:

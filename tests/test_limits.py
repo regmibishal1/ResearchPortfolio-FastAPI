@@ -281,3 +281,16 @@ def test_shap_factors_must_be_finite():
     factor = {"feature": "elo_diff", "label": "Elo gap", "value": 120.0, "impact": float("nan")}
     assert _rejects(wc_admin.TopFactor, factor)
     assert not _rejects(wc_admin.TopFactor, {**factor, "impact": 0.12})
+
+
+def test_counts_keep_their_lower_bound_as_well_as_the_column_limit():
+    meta = {"as_of_date": "2026-11-07", "universe_size": 500, "n_events": 10,
+            "start_date": "2020-01-01", "end_date": "2026-11-06",
+            "run_timestamp_utc": "2026-11-07T12:00:00Z"}
+    assert not _rejects(IngestRunMeta, meta)
+    for field, bad in [("universe_size", 0), ("n_events", -1), ("universe_size", 2**31), ("n_events", 2**31)]:
+        assert _rejects(IngestRunMeta, {**meta, field: bad}), (field, bad)
+    played = {"match_date": "2026-06-20", "home_team": "A", "away_team": "B", "home_score": 1, "away_score": 0}
+    assert not _rejects(wc_admin.IngestPlayedMatch, played)
+    assert _rejects(wc_admin.IngestPlayedMatch, {**played, "home_score": -1})
+    assert _rejects(stocks_admin.IngestSector, {"sector": "1", "sector_name": "x", "n_names": -1})

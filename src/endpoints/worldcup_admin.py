@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_writer_db
-from src.ingest_fields import Finite, Int32, JsonObject, Numeric7_1
+from src.ingest_fields import Count, Finite, JsonObject, Numeric7_1, PositiveCount
 from src.ingest_fields import to_json as _json
 
 logger = logging.getLogger(__name__)
@@ -32,8 +32,8 @@ class IngestRunMeta(BaseModel):
     tournament_key: str = Field(default="2026", min_length=1, max_length=16)
     as_of_date: date
     label: str | None = Field(default=None, max_length=64)
-    n_simulations: Int32 = Field(gt=0)
-    n_played_matches_locked: Int32 = Field(ge=0)
+    n_simulations: PositiveCount
+    n_played_matches_locked: Count
     run_timestamp_utc: datetime
     # Free-form analytics blobs (report_card, scenarios). Stored in the
     # runs.metadata JSONB column; optional for backwards compatibility.
@@ -102,8 +102,8 @@ class IngestPlayedMatch(BaseModel):
     match_date: date
     home_team: str = Field(min_length=1, max_length=64)
     away_team: str = Field(min_length=1, max_length=64)
-    home_score: Int32 = Field(ge=0)
-    away_score: Int32 = Field(ge=0)
+    home_score: Count
+    away_score: Count
     group_name: str | None = Field(default=None, max_length=2)
 
 

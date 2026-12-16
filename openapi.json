@@ -777,7 +777,7 @@
         "properties": {
           "away_score": {
             "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
+            "minimum": 0.0,
             "title": "Away Score",
             "type": "integer"
           },
@@ -801,7 +801,7 @@
           },
           "home_score": {
             "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
+            "minimum": 0.0,
             "title": "Home Score",
             "type": "integer"
           },
@@ -891,7 +891,7 @@
           },
           "n_names": {
             "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
+            "minimum": 0.0,
             "title": "N Names",
             "type": "integer"
           },
@@ -2353,7 +2353,7 @@
           },
           "n_events": {
             "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
+            "minimum": 0.0,
             "title": "N Events",
             "type": "integer"
           },
@@ -2370,7 +2370,6 @@
           "universe_size": {
             "exclusiveMinimum": 0.0,
             "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
             "title": "Universe Size",
             "type": "integer"
           }
@@ -2544,14 +2543,13 @@
           },
           "n_played_matches_locked": {
             "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
+            "minimum": 0.0,
             "title": "N Played Matches Locked",
             "type": "integer"
           },
           "n_simulations": {
             "exclusiveMinimum": 0.0,
             "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
             "title": "N Simulations",
             "type": "integer"
           },

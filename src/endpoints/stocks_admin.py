@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_stocks_writer_db
-from src.ingest_fields import Finite, Int32, JsonObject, Numeric12_5
+from src.ingest_fields import Count, Finite, Int32, JsonObject, Numeric12_5, PositiveCount
 from src.ingest_fields import to_json as _json
 
 logger = logging.getLogger(__name__)
@@ -31,8 +31,8 @@ router = APIRouter()
 class IngestRunMeta(BaseModel):
     as_of_date: date
     label: str | None = Field(default=None, max_length=64)
-    universe_size: Int32 = Field(gt=0)
-    n_events: Int32 = Field(ge=0)
+    universe_size: PositiveCount
+    n_events: Count
     start_date: date
     end_date: date
     run_timestamp_utc: datetime
@@ -46,7 +46,7 @@ class IngestRunMeta(BaseModel):
 class IngestSector(BaseModel):
     sector: str = Field(min_length=1, max_length=16)
     sector_name: str = Field(min_length=1, max_length=64)
-    n_names: Int32 = Field(ge=0)
+    n_names: Count
     mean_sue: Numeric12_5 | None = None
     mean_predicted_vol: Numeric12_5 | None = None
     mean_exret_63: Numeric12_5 | None = None
