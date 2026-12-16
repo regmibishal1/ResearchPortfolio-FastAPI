@@ -140,3 +140,14 @@ docker run --rm -p 8000:8000 \
 ```
 
 The image runs as an unprivileged user and has a `HEALTHCHECK` on `/health`. In production the service runs behind a Cloudflare Tunnel alongside the AuthAPI and PostgreSQL, with each component connecting to the database under its own least-privilege role.
+
+### Migrations
+
+Migrations run inside the deployed image as an explicit step, with a privileged URL that the running service never holds. Export it in the shell and pass only the name, so the URL and its password stay off the command line:
+
+```bash
+export MIGRATION_DATABASE_URL=...   # the schema owner's URL, from the server's .env
+docker compose run --rm -e MIGRATION_DATABASE_URL fastapi alembic upgrade head
+```
+
+Never run `alembic downgrade` against a server whose data you want to keep: the first downgrades drop whole schemas. Take a fresh dump first. Applied migrations are never edited; a schema change is a new migration.
