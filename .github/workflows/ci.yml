@@ -64,9 +64,10 @@ jobs:
           # means they ran.
           REQUIRE_DATABASE_TESTS: "1"
 
-      - name: Check source punctuation is ASCII
+      # Every tracked file ships publicly, so every one is checked.
+      - name: Check punctuation is ASCII in every tracked file
         run: |
-          if git grep -nP '[\x{2013}\x{2014}\x{2190}-\x{21FF}\x{2500}-\x{257F}]' -- 'src' 'tests' 'alembic' 'README.md'; then
-            echo "Non-ASCII punctuation found in source; use plain ASCII equivalents."
+          if git grep -nP '[\x{2013}\x{2014}\x{2190}-\x{21FF}\x{2500}-\x{257F}]'; then
+            echo "Non-ASCII punctuation found; use plain ASCII equivalents."
             exit 1
           fi
