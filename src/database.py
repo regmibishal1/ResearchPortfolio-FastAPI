@@ -36,13 +36,25 @@ WRITE_STATEMENT_TIMEOUT = 60
 WRITES_OFF = "Changing this data is switched off on this server; nothing was changed."
 
 
-def _make_engine(url: str, statement_timeout: int = READ_STATEMENT_TIMEOUT):
+# Connections per engine in each worker. Four engines in each of four workers
+# stay well under Postgres's default limit of 100, which the AuthAPI shares.
+# Writers serve one ingest or delete at a time.
+READ_POOL = (2, 3)
+WRITE_POOL = (1, 1)
+
+
+def _make_engine(
+    url: str,
+    statement_timeout: int = READ_STATEMENT_TIMEOUT,
+    pool: tuple[int, int] = READ_POOL,
+):
+    pool_size, max_overflow = pool
     return create_async_engine(
         url,
         echo=False,
         pool_pre_ping=True,
-        pool_size=5,
-        max_overflow=5,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
         pool_timeout=POOL_TIMEOUT,
         hide_parameters=True,
         connect_args={"timeout": CONNECT_TIMEOUT, "command_timeout": statement_timeout},
@@ -104,7 +116,7 @@ def _writer_engine():
                 "WORLDCUP_DB_WRITER_URL is not set; ingest is disabled."
             )
         _cached_writer_engine = _make_engine(
-            settings.worldcup_db_writer_url, WRITE_STATEMENT_TIMEOUT
+            settings.worldcup_db_writer_url, WRITE_STATEMENT_TIMEOUT, WRITE_POOL
         )
         _cached_writer_session_factory = async_sessionmaker(
             _cached_writer_engine, class_=AsyncSession, expire_on_commit=False
@@ -167,7 +179,7 @@ def _stocks_writer_engine():
                 "STOCKS_DB_WRITER_URL is not set; stocks ingest is disabled."
             )
         _cached_stocks_writer_engine = _make_engine(
-            settings.stocks_db_writer_url, WRITE_STATEMENT_TIMEOUT
+            settings.stocks_db_writer_url, WRITE_STATEMENT_TIMEOUT, WRITE_POOL
         )
         _cached_stocks_writer_session_factory = async_sessionmaker(
             _cached_stocks_writer_engine, class_=AsyncSession, expire_on_commit=False
