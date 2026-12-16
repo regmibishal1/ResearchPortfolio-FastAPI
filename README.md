@@ -60,7 +60,7 @@ All configuration comes from environment variables. No secrets are committed to 
 | `STOCKS_DB_READER_URL` | Read-side connection for the stocks schema (SELECT-only role); falls back to `DATABASE_URL` when unset |
 | `STOCKS_DB_WRITER_URL` | Write-side connection used only by the stocks ingest endpoint |
 | `RP_FASTAPI_JWT_SECRET` | Shared secret for verifying JWTs issued by the AuthAPI |
-| `RP_ADMIN_TOKEN` | Bearer token for admin-only operations |
+| `RP_FASTAPI_ADMIN_TOKEN` | Bearer token for the ingest routes. This service's own token; the AuthAPI's admin API uses a different one. While it is unset the old shared `RP_ADMIN_TOKEN` is read instead, and startup logs a warning |
 | `RP_FASTAPI_API_KEY` | API key required by demo endpoints |
 | `AUTHAPI_INTERNAL_URL` | The AuthAPI base URL on the internal docker network (for example `http://authapi:8080/api/v1`), used to confirm a session before a delete; unset, deletes are refused |
 | `RP_AUTHAPI_API_KEY` | The AuthAPI's `X-API-Key`, sent with that check |

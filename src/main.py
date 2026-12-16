@@ -11,6 +11,8 @@ from src.endpoints import health, manage, manage_delete, stats, stocks, stocks_a
 from src.dependency import (
     ADMIN_TOKEN_ENV,
     API_KEY_ENV,
+    LEGACY_ADMIN_TOKEN_ENV,
+    admin_token,
     has_admin_access,
     has_admin_role,
     has_api_key,
@@ -37,8 +39,13 @@ async def lifespan(_app: FastAPI):
     # public data keep working while a gated route answers 500.
     if not os.getenv(API_KEY_ENV):
         logger.error("Startup check: %s is not set; API-key routes will fail", API_KEY_ENV)
-    if not os.getenv(ADMIN_TOKEN_ENV):
+    if not admin_token():
         logger.error("Startup check: %s is not set; admin routes will fail", ADMIN_TOKEN_ENV)
+    elif not os.getenv(ADMIN_TOKEN_ENV):
+        logger.warning(
+            "Startup check: %s is not set; using the old shared %s until it is",
+            ADMIN_TOKEN_ENV, LEGACY_ADMIN_TOKEN_ENV,
+        )
     if jwt_secret_bytes() is None:
         logger.error(
             "Startup check: the JWT secret is missing, not base64, or under 32 bytes; "

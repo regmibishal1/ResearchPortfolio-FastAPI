@@ -106,7 +106,7 @@ def test_a_non_ascii_api_key_is_a_403_not_a_crash():
 
 
 def test_a_non_ascii_admin_token_is_a_403_not_a_crash(monkeypatch):
-    monkeypatch.setenv("RP_ADMIN_TOKEN", "an-admin-token-for-tests")
+    monkeypatch.setenv("RP_FASTAPI_ADMIN_TOKEN", "an-admin-token-for-tests")
     response = client.post(
         "/stocks/ingest",
         json={},
@@ -132,14 +132,69 @@ def test_a_full_size_jwt_secret_is_used(monkeypatch):
 
 
 def test_startup_reports_missing_configuration(monkeypatch, caplog):
+    monkeypatch.delenv("RP_FASTAPI_ADMIN_TOKEN", raising=False)
     monkeypatch.delenv("RP_ADMIN_TOKEN", raising=False)
     monkeypatch.setenv("RP_FASTAPI_JWT_SECRET", "")
     with caplog.at_level(logging.ERROR):
         with TestClient(app):
             pass
     messages = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
-    assert any(m.startswith("Startup check:") and "RP_ADMIN_TOKEN" in m for m in messages)
+    assert any(m.startswith("Startup check:") and "RP_FASTAPI_ADMIN_TOKEN" in m for m in messages)
     assert any(m.startswith("Startup check:") and "JWT secret" in m for m in messages)
+
+
+def _ingest_with(token: str):
+    return client.post("/stocks/ingest", json={}, headers={"Authorization": f"Bearer {token}"})
+
+
+def _past_the_gate(response) -> bool:
+    # Without a writer database the route itself answers 503.
+    return response.status_code not in (401, 403, 500)
+
+
+def test_the_admin_token_has_its_own_name(monkeypatch):
+    monkeypatch.setenv("RP_FASTAPI_ADMIN_TOKEN", "the-fastapi-token")
+    monkeypatch.setenv("RP_ADMIN_TOKEN", "the-old-shared-token")
+    assert _ingest_with("the-old-shared-token").status_code == 403
+    assert _past_the_gate(_ingest_with("the-fastapi-token"))
+
+
+@pytest.mark.parametrize("new", [None, ""], ids=["unset", "empty"])
+def test_the_old_shared_name_is_read_until_the_new_one_is_set(monkeypatch, caplog, new):
+    if new is None:
+        monkeypatch.delenv("RP_FASTAPI_ADMIN_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("RP_FASTAPI_ADMIN_TOKEN", new)
+    monkeypatch.setenv("RP_ADMIN_TOKEN", "the-old-shared-token")
+    assert _past_the_gate(_ingest_with("the-old-shared-token"))
+    with caplog.at_level(logging.WARNING):
+        with TestClient(app):
+            pass
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    fallback = [m for m in warnings if "RP_ADMIN_TOKEN" in m]
+    assert fallback == [
+        "Startup check: RP_FASTAPI_ADMIN_TOKEN is not set; using the old shared RP_ADMIN_TOKEN until it is"
+    ]
+    assert not any("the-old-shared-token" in r.getMessage() for r in caplog.records)
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert not any("ADMIN_TOKEN" in m for m in errors)
+
+
+def test_no_fallback_warning_once_the_new_name_is_set(monkeypatch, caplog):
+    monkeypatch.setenv("RP_FASTAPI_ADMIN_TOKEN", "the-fastapi-token")
+    monkeypatch.delenv("RP_ADMIN_TOKEN", raising=False)
+    with caplog.at_level(logging.WARNING):
+        with TestClient(app):
+            pass
+    assert not any("ADMIN_TOKEN" in r.getMessage() for r in caplog.records)
+
+
+def test_without_either_name_the_admin_routes_are_closed(monkeypatch):
+    monkeypatch.setenv("RP_FASTAPI_ADMIN_TOKEN", "")
+    monkeypatch.setenv("RP_ADMIN_TOKEN", "")
+    response = _ingest_with("")
+    assert response.status_code in (401, 403, 500)
+    assert _ingest_with("anything").status_code == 500
 
 
 @pytest.mark.parametrize(

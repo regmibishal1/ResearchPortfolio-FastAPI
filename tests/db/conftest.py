@@ -195,7 +195,7 @@ def api(pg):
     jwt_secret = secrets.token_bytes(48)
     admin_token = secrets.token_urlsafe(32)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("RP_ADMIN_TOKEN", admin_token)
+        mp.setenv("RP_FASTAPI_ADMIN_TOKEN", admin_token)
         mp.setenv("RP_FASTAPI_JWT_SECRET", base64.b64encode(jwt_secret).decode())
         for field, suffix in SETTINGS_URLS.items():
             setattr(settings, field, render(pg.urls[suffix]))
