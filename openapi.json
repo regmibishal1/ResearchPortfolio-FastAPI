@@ -640,6 +640,8 @@
           "exret_63": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -663,6 +665,8 @@
           "lag_days": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0,
                 "type": "integer"
               },
               {
@@ -674,6 +678,8 @@
           "ni_sue": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -685,6 +691,8 @@
           "pre_vol": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -696,6 +704,8 @@
           "predicted_vol": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -707,6 +717,8 @@
           "rev_sue": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -724,6 +736,8 @@
           "sue": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -762,7 +776,8 @@
       "IngestPlayedMatch": {
         "properties": {
           "away_score": {
-            "minimum": 0.0,
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Away Score",
             "type": "integer"
           },
@@ -785,7 +800,8 @@
             "title": "Group Name"
           },
           "home_score": {
-            "minimum": 0.0,
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Home Score",
             "type": "integer"
           },
@@ -837,6 +853,8 @@
           "mean_exret_63": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -848,6 +866,8 @@
           "mean_predicted_vol": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -859,6 +879,8 @@
           "mean_sue": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -868,7 +890,8 @@
             "title": "Mean Sue"
           },
           "n_names": {
-            "minimum": 0.0,
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "N Names",
             "type": "integer"
           },
@@ -896,6 +919,8 @@
       "IngestTeamProb": {
         "properties": {
           "elo": {
+            "maximum": 999999.0,
+            "minimum": -999999.0,
             "title": "Elo",
             "type": "number"
           },
@@ -960,6 +985,8 @@
           "ic": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -971,6 +998,8 @@
           "long_short_ret": {
             "anyOf": [
               {
+                "maximum": 9999999.0,
+                "minimum": -9999999.0,
                 "type": "number"
               },
               {
@@ -982,6 +1011,8 @@
           "n": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0,
                 "type": "integer"
               },
               {
@@ -2308,7 +2339,8 @@
             "type": "object"
           },
           "n_events": {
-            "minimum": 0.0,
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "N Events",
             "type": "integer"
           },
@@ -2324,6 +2356,8 @@
           },
           "universe_size": {
             "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "Universe Size",
             "type": "integer"
           }
@@ -2496,12 +2530,15 @@
             "type": "object"
           },
           "n_played_matches_locked": {
-            "minimum": 0.0,
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "N Played Matches Locked",
             "type": "integer"
           },
           "n_simulations": {
             "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
             "title": "N Simulations",
             "type": "integer"
           },

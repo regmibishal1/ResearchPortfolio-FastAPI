@@ -10,11 +10,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("RP_FASTAPI_API_KEY", "test-key-for-ci-only")
 
 import pytest  # noqa: E402
+from pydantic import ValidationError  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from src import dependency  # noqa: E402
 from src.body_limit import DEFAULT_LIMIT, INGEST_LIMIT  # noqa: E402
 from src.config import Settings  # noqa: E402
+from src.endpoints import stocks_admin, worldcup_admin as wc_admin  # noqa: E402
 from src.endpoints.stocks_admin import IngestRunMeta  # noqa: E402
 from src.main import app  # noqa: E402
 
@@ -219,3 +221,51 @@ def test_stocks_metrics_may_be_null():
         }
     )
     assert payload.metrics["ic"] is None
+
+
+def _rejects(model, data: dict) -> bool:
+    try:
+        model.model_validate(data)
+    except ValidationError:
+        return True
+    return False
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), 1e6, -1e7])
+def test_an_elo_the_column_cannot_hold_is_refused(value):
+    team = {"team": "Spain", "winner_pct": 1, "final_pct": 1, "sf_pct": 1,
+            "qf_pct": 1, "r16_pct": 1, "r32_pct": 1, "elo": value}
+    assert _rejects(wc_admin.IngestTeamProb, team)
+    assert not _rejects(wc_admin.IngestTeamProb, {**team, "elo": 2105.4})
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("-inf"), 1e7, -12_345_678.0])
+def test_a_stocks_number_the_column_cannot_hold_is_refused(value):
+    company = {"ticker": "AAPL", "sector": "45"}
+    assert _rejects(stocks_admin.IngestCompany, {**company, "sue": value})
+    assert _rejects(stocks_admin.IngestTrackRecord, {"period_label": "2025", "ic": value})
+    assert not _rejects(stocks_admin.IngestCompany, {**company, "sue": -1.25, "lag_days": 30})
+
+
+def test_integers_past_the_column_range_are_refused():
+    assert _rejects(stocks_admin.IngestCompany, {"ticker": "A", "sector": "1", "lag_days": 2**31})
+    assert _rejects(stocks_admin.IngestTrackRecord, {"period_label": "x", "n": -(2**31) - 1})
+
+
+@pytest.mark.parametrize("bad", [
+    {"sharpe": float("nan")},
+    {"sharpe": float("inf")},
+])
+def test_metrics_must_be_finite(bad):
+    meta = {"as_of_date": "2026-11-07", "universe_size": 500, "n_events": 10,
+            "start_date": "2020-01-01", "end_date": "2026-11-06",
+            "run_timestamp_utc": "2026-11-07T12:00:00Z"}
+    assert _rejects(IngestRunMeta, {**meta, "metrics": bad})
+    assert _rejects(IngestRunMeta, {**meta, "metadata": {"nested": [1, bad]}})
+    assert not _rejects(IngestRunMeta, {**meta, "metadata": {"nested": [1, {"sharpe": 1.5}]}})
+
+
+def test_shap_factors_must_be_finite():
+    factor = {"feature": "elo_diff", "label": "Elo gap", "value": 120.0, "impact": float("nan")}
+    assert _rejects(wc_admin.TopFactor, factor)
+    assert not _rejects(wc_admin.TopFactor, {**factor, "impact": 0.12})
