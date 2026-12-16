@@ -85,8 +85,10 @@ def has_live_admin_session(
             body = response.read(MAX_BODY + 1)
     except urllib.error.HTTPError as error:
         error.close()
-        if error.code in (401, 403):
-            logger.warning("Session check: the AuthAPI no longer accepts this session (%s)", error.code)
+        # 401 is the AuthAPI's answer to a token it no longer accepts. Its 403
+        # means our X-API-Key was refused, a setting to fix, not the user's.
+        if error.code == 401:
+            logger.warning("Session check: the AuthAPI no longer accepts this session")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Session has ended; sign in again",

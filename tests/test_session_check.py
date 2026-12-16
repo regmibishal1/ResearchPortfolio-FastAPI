@@ -91,11 +91,10 @@ def test_a_user_who_is_no_longer_admin_is_refused(authapi, writer):
 
 
 def test_an_ended_session_is_refused(authapi, writer):
-    for code in (401, 403):
-        authapi.status = code
-        response = _delete()
-        assert response.status_code == 401
-        assert response.json()["detail"] == "Session has ended; sign in again"
+    authapi.status = 401
+    response = _delete()
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Session has ended; sign in again"
     assert not writer.touched
 
 
@@ -114,7 +113,8 @@ def test_no_answer_from_the_authapi_refuses_the_delete(authapi, writer, failure)
     assert not writer.touched
 
 
-@pytest.mark.parametrize("code", [500, 502, 302])
+# 403 is the AuthAPI refusing our API key: a setting, not an ended session.
+@pytest.mark.parametrize("code", [403, 500, 502, 302])
 def test_an_error_or_redirect_from_the_authapi_refuses_the_delete(authapi, writer, code):
     authapi.status = code
     assert _delete().status_code == 503
