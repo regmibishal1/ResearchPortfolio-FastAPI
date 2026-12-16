@@ -198,3 +198,22 @@ def test_deleting_a_run_removes_it_in_one_statement(authapi):
     assert len(session.statements) == 1
     assert str(session.statements[0]).startswith("DELETE FROM worldcup.runs")
     assert session.committed
+
+
+@pytest.mark.parametrize("field,env,path", [
+    ("worldcup_db_writer_url", "WORLDCUP_DB_WRITER_URL", "/manage/worldcup/runs/1"),
+    ("stocks_db_writer_url", "STOCKS_DB_WRITER_URL", "/manage/stocks/runs/1"),
+])
+def test_a_blank_writer_url_is_the_same_clean_503(authapi, monkeypatch, field, env, path):
+    # Compose passes an unset .env value as an empty string.
+    from src import database
+    from src.config import Settings, settings
+
+    monkeypatch.setenv(env, "")
+    assert getattr(Settings(), field) == ""
+    monkeypatch.setattr(settings, field, "")
+    for name in ("_cached_writer_engine", "_cached_stocks_writer_engine"):
+        monkeypatch.setattr(database, name, None)
+    response = _delete(path, _token(role="ADMIN"))
+    assert response.status_code == 503
+    assert response.json()["detail"] == WRITES_OFF
