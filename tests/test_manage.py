@@ -153,11 +153,11 @@ def test_deleting_a_run_needs_an_admin():
     assert _delete("/manage/worldcup/runs/1", _token(role="USER")).status_code == 403
 
 
-def test_deleting_without_a_writer_connection_returns_503():
+def test_deleting_without_a_writer_connection_returns_503(authapi):
     assert _delete("/manage/stocks/runs/1", _token(role="ADMIN")).status_code == 503
 
 
-def test_deleting_a_missing_run_is_a_404_and_writes_nothing():
+def test_deleting_a_missing_run_is_a_404_and_writes_nothing(authapi):
     from src.database import get_writer_db
 
     session = _FakeSession(found=False)
@@ -170,7 +170,7 @@ def test_deleting_a_missing_run_is_a_404_and_writes_nothing():
     assert session.statements == [] and not session.committed
 
 
-def test_deleting_a_run_removes_it_in_one_statement():
+def test_deleting_a_run_removes_it_in_one_statement(authapi):
     from src.database import get_writer_db
 
     session = _FakeSession(found=True)

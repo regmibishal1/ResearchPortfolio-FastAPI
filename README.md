@@ -28,7 +28,7 @@ To report a security problem privately, see [SECURITY.md](SECURITY.md).
 | GET | `/manage/worldcup/runs` | admin role | Every World Cup snapshot with its team count |
 | GET | `/manage/worldcup/diff?before=&after=` | admin role | How each team's winner and final odds moved between two snapshots |
 | GET | `/manage/stocks/runs` | admin role | Every stocks snapshot with its company count |
-| DELETE | `/manage/worldcup/runs/{run_id}`, `/manage/stocks/runs/{run_id}` | admin role | Delete a snapshot and everything in it (writer connection; logged with the admin's username; no undo) |
+| DELETE | `/manage/worldcup/runs/{run_id}`, `/manage/stocks/runs/{run_id}` | admin role, confirmed with the AuthAPI | Delete a snapshot and everything in it (writer connection; logged with the admin's username; no undo) |
 
 ### World Cup routes are an archive
 
@@ -40,6 +40,7 @@ The 2026 tournament ended on July 19, and the last snapshot was ingested that da
 - **Admin bearer token**: internal pipeline operations only, never exposed to the browser.
 - **JWT bearer** (HMAC with the shared secret, HS256, HS384 or HS512, issued by the AuthAPI): available for user-scoped endpoints via `src/dependency.py`.
 - **Admin role** (`has_admin_role`): an AuthAPI access token whose `role` claim is `ADMIN`, plus the API key. Used by the site's admin dashboard; answers are `Cache-Control: no-store`.
+- **Deletes** (`has_live_admin_session`): the admin role, and then the AuthAPI confirms over the internal network (`GET /user` with the same bearer) that the session is still open and the user is still an ADMIN. A signed-out, reset or demoted admin cannot delete with a token that has not expired yet. If the AuthAPI does not answer within 3 seconds, or the settings below are missing, the delete is refused.
 
 ## Stack
 
@@ -61,6 +62,8 @@ All configuration comes from environment variables. No secrets are committed to 
 | `RP_FASTAPI_JWT_SECRET` | Shared secret for verifying JWTs issued by the AuthAPI |
 | `RP_ADMIN_TOKEN` | Bearer token for admin-only operations |
 | `RP_FASTAPI_API_KEY` | API key required by demo endpoints |
+| `AUTHAPI_INTERNAL_URL` | The AuthAPI base URL on the internal docker network (for example `http://authapi:8080/api/v1`), used to confirm a session before a delete; unset, deletes are refused |
+| `RP_AUTHAPI_API_KEY` | The AuthAPI's `X-API-Key`, sent with that check |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowlist of frontend origins |
 | `DEBUG` | `1` or `true` enables debug logging and the interactive docs; unset, empty, `0`, `false`, `no` or `off` leaves them off |
 | `WEB_CONCURRENCY` | Gunicorn worker count in the container (default 4) |

@@ -177,7 +177,7 @@ def test_as_of_date_and_tournament_pick_a_specific_snapshot(api, wc_payload):
     assert missing.json()["detail"] == "No runs found for tournament '2026' on 2026-01-01"
 
 
-def test_admin_delete_removes_the_run_and_everything_in_it(api, pg, wc_payload):
+def test_admin_delete_removes_the_run_and_everything_in_it(api, pg, wc_payload, authapi):
     keep = _ingest(api, wc_payload(as_of_date="2026-06-19"))
     gone = _ingest(api, wc_payload(as_of_date="2026-06-20"))
 

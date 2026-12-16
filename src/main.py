@@ -20,6 +20,7 @@ from src.dependency import (
     jwt_secret_bytes,
 )
 from src.logging_config import setup_logging
+from src.session_check import AUTHAPI_API_KEY_ENV, AUTHAPI_URL_ENV, session_check_configured
 from src.middleware import RequestLoggingMiddleware
 from src.validation_errors import validation_error_handler
 
@@ -42,6 +43,11 @@ async def lifespan(_app: FastAPI):
         logger.error(
             "Startup check: the JWT secret is missing, not base64, or under 32 bytes; "
             "dashboard routes will fail"
+        )
+    if not session_check_configured():
+        logger.warning(
+            "Startup check: %s or %s is not set; dashboard deletes will be refused",
+            AUTHAPI_URL_ENV, AUTHAPI_API_KEY_ENV,
         )
     yield
 

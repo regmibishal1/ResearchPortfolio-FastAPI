@@ -2,7 +2,9 @@
 
 Split from the read-only `manage` router so that only these two routes get
 the writer connections. Same gate as `manage` (API key plus an AuthAPI
-access token with role ADMIN). A delete removes the run and, through the
+access token with role ADMIN), and before each delete the AuthAPI confirms
+that the session is still open and the user is still an ADMIN (see
+src/session_check.py). A delete removes the run and, through the
 foreign keys, everything that belongs to it. There are no backups, so the
 dashboard asks for confirmation first, and every delete is logged with the
 admin who made it.
@@ -17,7 +19,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_stocks_writer_db, get_writer_db
-from src.dependency import has_admin_role
+from src.session_check import has_live_admin_session
 from src.models import StocksRun, WorldCupRun
 
 logger = logging.getLogger(__name__)
@@ -42,7 +44,7 @@ async def _delete(db: AsyncSession, model, run_id: int, admin: dict, kind: str) 
 @router.delete("/worldcup/runs/{run_id}", status_code=204)
 async def delete_worldcup_run(
     run_id: int,
-    admin: dict = Depends(has_admin_role),
+    admin: dict = Depends(has_live_admin_session),
     db: AsyncSession = Depends(get_writer_db),
 ) -> None:
     # Returning nothing keeps the no-store header the router adds.
@@ -52,7 +54,7 @@ async def delete_worldcup_run(
 @router.delete("/stocks/runs/{run_id}", status_code=204)
 async def delete_stocks_run(
     run_id: int,
-    admin: dict = Depends(has_admin_role),
+    admin: dict = Depends(has_live_admin_session),
     db: AsyncSession = Depends(get_stocks_writer_db),
 ) -> None:
     await _delete(db, StocksRun, run_id, admin, "stocks")
