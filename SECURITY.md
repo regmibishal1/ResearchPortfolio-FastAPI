@@ -27,8 +27,7 @@ came back.
   never reaches a browser. The two delete routes of the admin dashboard need a signed-in
   admin, and before each delete the sign-in service confirms the session is still open and
   the account is still an admin. The public routes read through a SELECT-only database role;
-  only these routes have a connection that can write, and a writer connection is set only
-  while writing is needed.
+  only these routes have a connection that can write.
 - Each request is logged with its method, path, status, time taken, client IP and a request
   id. Request bodies, tokens and API keys are never logged.
 - When a database statement fails, the log records where it failed, the error type and the
