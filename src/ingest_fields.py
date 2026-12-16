@@ -1,6 +1,7 @@
 """Number and JSON types for the ingest payloads, matched to where each value
-is stored. A value the column, the JSONB or the JSON answers cannot hold is
-refused with a 422 when the payload is read, instead of failing the insert.
+is stored, and the serializer for their JSONB columns. A value the column,
+the JSONB or the JSON answers cannot hold is refused with a 422 when the
+payload is read, instead of failing the insert.
 """
 import json
 from typing import Annotated
@@ -31,3 +32,8 @@ def _plain_json(value: dict) -> dict:
 
 # A free-form object stored as JSONB.
 JsonObject = Annotated[dict, AfterValidator(_plain_json)]
+
+
+def to_json(value) -> str:
+    """Serialize a JSON-compatible Python value for a parameterized INSERT."""
+    return json.dumps(value, default=str)

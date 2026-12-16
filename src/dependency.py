@@ -13,12 +13,6 @@ import hmac
 # staleness. It also lets a Cloudflare cache rule serve these responses from
 # the edge.
 READ_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600"
-WORLDCUP_CACHE_CONTROL = READ_CACHE_CONTROL
-
-
-async def set_worldcup_cache(response: Response) -> None:
-    """Attach the read-only cache policy to every World Cup GET response."""
-    response.headers["Cache-Control"] = READ_CACHE_CONTROL
 
 
 async def set_read_cache(response: Response) -> None:

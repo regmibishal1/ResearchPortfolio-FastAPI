@@ -1034,6 +1034,19 @@
         "title": "IngestTrackRecord",
         "type": "object"
       },
+      "LivenessResponse": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "LivenessResponse",
+        "type": "object"
+      },
       "MatchDetail-Input": {
         "description": "Per-match scoreline record. Predicted score always present (from the\nPoisson xG solver); actual_score + winner + went_to_penalties only\npopulated for knockout matches that have been played.",
         "properties": {
@@ -2590,7 +2603,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/LivenessResponse"
+                }
               }
             },
             "description": "Successful Response"

@@ -18,7 +18,6 @@ from src.dependency import (
     has_api_key,
     set_no_store,
     set_read_cache,
-    set_worldcup_cache,
     jwt_secret_bytes,
 )
 from src.logging_config import setup_logging
@@ -110,7 +109,7 @@ app.include_router(
     worldcup.router,
     prefix="/worldcup",
     tags=["worldcup"],
-    dependencies=[Depends(has_api_key), Depends(set_worldcup_cache)],
+    dependencies=[Depends(has_api_key), Depends(set_read_cache)],
 )
 
 # World Cup 2026 admin, write endpoint used by the prediction pipeline

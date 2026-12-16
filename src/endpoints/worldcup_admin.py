@@ -9,7 +9,6 @@ Endpoints
 POST /worldcup/ingest    push a snapshot from a remote pipeline runner
 """
 
-import json
 import logging
 from datetime import date, datetime
 
@@ -20,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_writer_db
 from src.ingest_fields import Finite, Int32, JsonObject, Numeric7_1
+from src.ingest_fields import to_json as _json
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -275,8 +275,3 @@ async def ingest_snapshot(
             "played_matches": len(payload.played_matches),
         },
     )
-
-
-def _json(value) -> str:
-    """Serialize a JSON-compatible Python value for a parameterized INSERT."""
-    return json.dumps(value, default=str)

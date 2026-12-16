@@ -9,7 +9,6 @@ Endpoints
 POST /stocks/ingest    push an analysis snapshot from the edgar-signals pipeline
 """
 
-import json
 import logging
 from datetime import date, datetime
 
@@ -20,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_stocks_writer_db
 from src.ingest_fields import Finite, Int32, JsonObject, Numeric12_5
+from src.ingest_fields import to_json as _json
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -242,8 +242,3 @@ async def ingest_snapshot(
             "track_record": len(payload.track_record),
         },
     )
-
-
-def _json(value) -> str:
-    """Serialize a JSON-compatible Python value for a parameterized INSERT."""
-    return json.dumps(value, default=str)
