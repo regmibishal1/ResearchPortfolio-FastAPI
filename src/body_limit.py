@@ -10,9 +10,11 @@ from fastapi import HTTPException
 from starlette.responses import JSONResponse
 
 # The pipelines push a few hundred KB at most (a World Cup snapshot is about
-# 64 KB); everything else is a small form or sampler request.
+# 100 KB of JSON); everything else is a small form or sampler request. The
+# ingest cap leaves room for a larger stocks universe while keeping what a
+# caller without a token can make a worker parse small.
 INGEST_PATHS = {"/worldcup/ingest", "/stocks/ingest"}
-INGEST_LIMIT = 8 * 1024 * 1024
+INGEST_LIMIT = 2 * 1024 * 1024
 DEFAULT_LIMIT = 64 * 1024
 
 BODY_METHODS = {"POST", "PUT", "PATCH"}
