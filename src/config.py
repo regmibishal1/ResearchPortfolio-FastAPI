@@ -1,8 +1,11 @@
 """Application configuration loaded from environment variables.
 
 Centralised here so individual modules can `from src.config import settings`
-without each one re-reading os.environ. Validates types on startup so a
-missing or malformed value fails fast instead of breaking at first use.
+without each one re-reading os.environ. Every value has a default, so a
+missing one does not stop the service: the routes that need it answer 503
+(databases) or 500 (keys and secrets), and startup logs an ERROR line that
+begins "Startup check:" for each missing key or secret (see main.py). The
+health check does not look at configuration.
 """
 
 from pydantic import Field, field_validator
