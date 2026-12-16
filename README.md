@@ -118,7 +118,7 @@ Smoke tests cover app startup, `/health`, request-ID propagation, the API key an
 
 #### Database tests
 
-`tests/db/` runs the World Cup, stocks and admin dashboard queries against a real PostgreSQL: it builds the schema with the Alembic migrations, ingests snapshots through the admin endpoints, reads them back through every public route, and checks rollback on a failed ingest, connection recovery, statement timeouts and the reader/writer role limits. Without `TEST_DATABASE_URL` these tests are skipped, which is what happens in CI. To run them, start a throwaway server and point the variable at it with a superuser URL; each run creates its own database and login users and drops them afterwards:
+`tests/db/` runs the World Cup, stocks and admin dashboard queries against a real PostgreSQL: it builds the schema with the Alembic migrations, ingests snapshots through the admin endpoints, reads them back through every public route, and checks rollback on a failed ingest, connection recovery, statement timeouts and the reader/writer role limits. CI runs them on every pull request against a throwaway Postgres in the test job (the same pinned image, with a password made for each run), and sets `REQUIRE_DATABASE_TESTS=1` so they fail rather than skip if the database is missing. Locally, without `TEST_DATABASE_URL`, they are skipped. To run them, start a throwaway server and point the variable at it with a superuser URL; each run creates its own database and login users and drops them afterwards:
 
 ```bash
 PGPASS="$(openssl rand -hex 16)"

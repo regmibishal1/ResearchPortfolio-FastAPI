@@ -14,7 +14,32 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    # A throwaway Postgres for tests/db, the same pinned image as production.
+    services:
+      postgres:
+        image: postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+        env:
+          # Replaced by a random password in the first step below.
+          POSTGRES_PASSWORD: ${{ github.sha }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
+      # Service containers start before any step, so the password made for
+      # this run is set here, over the local socket inside the container.
+      - name: Set a throwaway database password for this run
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          docker exec "${{ job.services.postgres.id }}" \
+            psql -U postgres -q -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD '$password'"
+          echo "TEST_DATABASE_URL=postgresql+asyncpg://postgres:$password@localhost:5432/postgres" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -33,7 +58,11 @@ jobs:
           pip-audit --strict -r requirements.txt -r requirements-dev.txt
 
       - name: Run tests
-        run: pytest tests/ -v
+        run: pytest tests/ -v -rs
+        env:
+          # The database tests fail here instead of skipping, so a green run
+          # means they ran.
+          REQUIRE_DATABASE_TESTS: "1"
 
       - name: Check source punctuation is ASCII
         run: |
