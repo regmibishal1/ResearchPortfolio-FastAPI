@@ -31,6 +31,10 @@ POOL_TIMEOUT = 5
 READ_STATEMENT_TIMEOUT = 15
 WRITE_STATEMENT_TIMEOUT = 60
 
+# The answer when a writer connection is not set. The World Cup writer is
+# unset on purpose outside a planned re-ingest, so this is a normal state.
+WRITES_OFF = "Changing this data is switched off on this server; nothing was changed."
+
 
 def _make_engine(url: str, statement_timeout: int = READ_STATEMENT_TIMEOUT):
     return create_async_engine(
@@ -119,7 +123,7 @@ async def get_writer_db() -> AsyncGenerator[AsyncSession, None]:
     except RuntimeError:
         raise HTTPException(
             status_code=503,
-            detail="Ingest is not configured on this server.",
+            detail=WRITES_OFF,
         )
     async with _cached_writer_session_factory() as session:
         yield session
@@ -181,7 +185,7 @@ async def get_stocks_writer_db() -> AsyncGenerator[AsyncSession, None]:
     except RuntimeError:
         raise HTTPException(
             status_code=503,
-            detail="Ingest is not configured on this server.",
+            detail=WRITES_OFF,
         )
     async with _cached_stocks_writer_session_factory() as session:
         yield session

@@ -14,6 +14,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from src import request_stats  # noqa: E402
+from src.database import WRITES_OFF  # noqa: E402
 from src.endpoints.manage import diff_teams  # noqa: E402
 from src.main import app  # noqa: E402
 
@@ -153,8 +154,21 @@ def test_deleting_a_run_needs_an_admin():
     assert _delete("/manage/worldcup/runs/1", _token(role="USER")).status_code == 403
 
 
-def test_deleting_without_a_writer_connection_returns_503(authapi):
-    assert _delete("/manage/stocks/runs/1", _token(role="ADMIN")).status_code == 503
+@pytest.mark.parametrize("kind", ["worldcup", "stocks"])
+def test_deleting_without_a_writer_connection_returns_503(authapi, kind):
+    response = _delete(f"/manage/{kind}/runs/1", _token(role="ADMIN"))
+    assert response.status_code == 503
+    assert response.json()["detail"] == WRITES_OFF
+
+
+@pytest.mark.parametrize("kind", ["worldcup", "stocks"])
+def test_ingest_without_a_writer_connection_returns_503(monkeypatch, kind):
+    monkeypatch.setenv("RP_FASTAPI_ADMIN_TOKEN", "an-admin-token-for-tests")
+    response = client.post(
+        f"/{kind}/ingest", json={}, headers={"Authorization": "Bearer an-admin-token-for-tests"}
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == WRITES_OFF
 
 
 def test_deleting_a_missing_run_is_a_404_and_writes_nothing(authapi):

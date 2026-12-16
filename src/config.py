@@ -20,12 +20,12 @@ class Settings(BaseSettings):
     # is not configured.
     database_url: str = Field(default="", alias="DATABASE_URL")
 
-    # Optional: separate writer connection used only by the admin-gated
-    # /worldcup/ingest endpoint. When set, the worldcup_writer role is
+    # Optional writer connection for the admin-gated /worldcup/ingest and the
+    # dashboard's World Cup delete. When set, the worldcup_writer role is
     # carried by a distinct engine so the read-side engine remains
-    # SELECT-only at the DB layer regardless of any code-level bug. When
-    # unset, the ingest endpoint returns 503 and write traffic must come
-    # via the standalone db_writer.py script in the WC repo.
+    # SELECT-only at the DB layer regardless of any code-level bug. The
+    # World Cup data is a finished archive, so production leaves this unset
+    # and sets it only for a planned re-ingest; unset, both routes answer 503.
     worldcup_db_writer_url: str = Field(default="", alias="WORLDCUP_DB_WRITER_URL")
 
     # Read connection for the stocks schema, uses the stocks_reader role in
