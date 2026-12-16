@@ -114,9 +114,10 @@ def _writer_engine():
 
 async def get_writer_db() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency yielding an async session bound to the worldcup
-    writer role. Intended for admin-gated endpoints only; never wire this
-    into a route reachable via has_api_key. Returns 503 when the writer
-    connection is not configured.
+    writer role. Only for routes with an admin gate (has_admin_access, or
+    has_live_admin_session for the dashboard); never on a route that only
+    has_api_key guards. tests/test_route_gates.py checks this. Returns 503
+    when the writer connection is not configured.
     """
     try:
         _writer_engine()
@@ -176,9 +177,10 @@ def _stocks_writer_engine():
 
 async def get_stocks_writer_db() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency yielding an async session bound to the stocks
-    writer role. Intended for admin-gated endpoints only; never wire this
-    into a route reachable via has_api_key. Returns 503 when the writer
-    connection is not configured.
+    writer role. Only for routes with an admin gate (has_admin_access, or
+    has_live_admin_session for the dashboard); never on a route that only
+    has_api_key guards. tests/test_route_gates.py checks this. Returns 503
+    when the writer connection is not configured.
     """
     try:
         _stocks_writer_engine()
