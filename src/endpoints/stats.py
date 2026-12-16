@@ -98,12 +98,16 @@ async def sample_distribution(request: SampleRequest):
         request.n_samples,
         request.n_bins,
     )
+    out_of_range = HTTPException(400, "Those parameters are out of range for this distribution")
     try:
         samples = _generate(request.distribution, request.params, request.n_samples)
+        if not np.isfinite(samples).all():
+            raise out_of_range
+        # A range too narrow for the bins (a tiny scale, or bounds a hair
+        # apart near 1e9) is refused by numpy here.
+        counts, edges = np.histogram(samples, bins=request.n_bins)
     except (ValueError, OverflowError):
-        raise HTTPException(400, "Those parameters are out of range for this distribution")
-
-    counts, edges = np.histogram(samples, bins=request.n_bins)
+        raise out_of_range
     total = counts.sum()
 
     histogram = [

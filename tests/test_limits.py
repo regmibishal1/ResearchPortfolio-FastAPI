@@ -98,6 +98,18 @@ def test_params_numpy_refuses_are_a_400_not_a_500():
     assert _sample({"n": -5, "p": 0.5}, "binomial").status_code == 400
 
 
+@pytest.mark.parametrize("distribution,params", [
+    ("exponential", {"scale": 5e-324}),
+    ("uniform", {"low": 1e9 - 1e-7, "high": 1e9}),
+    ("beta", {"alpha": 1e-300, "beta": 1e-300}),
+])
+def test_samples_too_narrow_for_a_histogram_are_a_400_not_a_500(distribution, params):
+    response = _sample(params, distribution)
+    assert response.status_code in (200, 400), response.text
+    if response.status_code == 200:
+        assert all(b["count"] >= 0 for b in response.json()["histogram"])
+
+
 def test_a_non_ascii_api_key_is_a_403_not_a_crash():
     response = client.post(
         "/stats/sample",
