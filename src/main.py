@@ -124,7 +124,7 @@ app.include_router(
     dependencies=[Depends(has_admin_access)],
 )
 
-# EDGAR fundamentals signals, read-only endpoints backed by the stocks
+# Stocks fundamentals signals, read-only endpoints backed by the stocks
 # Postgres schema. Same API-key gate as /stats; database connection
 # authenticates as stocks_reader (SELECT-only role).
 app.include_router(
@@ -134,7 +134,7 @@ app.include_router(
     dependencies=[Depends(has_api_key), Depends(set_read_cache)],
 )
 
-# Stocks admin, write endpoint used by the edgar-signals pipeline. Gated by
+# Stocks admin, write endpoint used by the stocks analysis pipeline. Gated by
 # the admin bearer token and authenticates as stocks_writer for DB writes.
 # Separate router so the read endpoints never get writer credentials wired
 # into their request scope.

@@ -6,7 +6,7 @@ never exposed to the UI.
 
 Endpoints
 ---------
-POST /stocks/ingest    push an analysis snapshot from the edgar-signals pipeline
+POST /stocks/ingest    push an analysis snapshot from the stocks pipeline
 """
 
 import logging

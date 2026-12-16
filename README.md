@@ -23,7 +23,7 @@ To report a security problem privately, see [SECURITY.md](SECURITY.md).
 | GET | `/stocks/company/{ticker}` | API key | One company's signal plus its history across snapshots |
 | GET | `/stocks/track-record` | API key | Realized walk-forward track record for the latest snapshot |
 | GET | `/stocks/history` | API key | A single run-level metric across snapshots |
-| POST | `/stocks/ingest` | admin bearer | Snapshot ingestion from the edgar-signals pipeline |
+| POST | `/stocks/ingest` | admin bearer | Snapshot ingestion from the stocks analysis pipeline |
 | GET | `/manage/health` | admin role | Request counts by status and route for the last hour and day, plus recent server errors |
 | GET | `/manage/worldcup/runs` | admin role | Every World Cup snapshot with its team count |
 | GET | `/manage/worldcup/diff?before=&after=` | admin role | How each team's winner and final odds moved between two snapshots |
