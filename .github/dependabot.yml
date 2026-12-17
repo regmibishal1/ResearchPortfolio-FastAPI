@@ -1,18 +1,23 @@
 version: 2
+# One package per pull request, and nothing newer than 14 days, so each
+# update can be read on its own and has had time to be checked.
 updates:
   # Dependabot recompiles requirements.txt from requirements.in (pip-tools).
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: monthly
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+    cooldown:
+      default-days: 14
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 14
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 14

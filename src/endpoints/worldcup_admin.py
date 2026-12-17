@@ -9,7 +9,6 @@ Endpoints
 POST /worldcup/ingest    push a snapshot from a remote pipeline runner
 """
 
-import json
 import logging
 from datetime import date, datetime
 
@@ -19,6 +18,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_writer_db
+from src.ingest_fields import Count, Finite, JsonObject, Numeric7_1, PositiveCount
+from src.ingest_fields import to_json as _json
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -31,12 +32,12 @@ class IngestRunMeta(BaseModel):
     tournament_key: str = Field(default="2026", min_length=1, max_length=16)
     as_of_date: date
     label: str | None = Field(default=None, max_length=64)
-    n_simulations: int = Field(gt=0)
-    n_played_matches_locked: int = Field(ge=0)
+    n_simulations: PositiveCount
+    n_played_matches_locked: Count
     run_timestamp_utc: datetime
     # Free-form analytics blobs (report_card, scenarios). Stored in the
     # runs.metadata JSONB column; optional for backwards compatibility.
-    metadata: dict = {}
+    metadata: JsonObject = {}
 
 
 class IngestTeamProb(BaseModel):
@@ -47,7 +48,7 @@ class IngestTeamProb(BaseModel):
     qf_pct: float = Field(ge=0, le=100)
     r16_pct: float = Field(ge=0, le=100)
     r32_pct: float = Field(ge=0, le=100)
-    elo: float
+    elo: Numeric7_1
 
 
 class TopFactor(BaseModel):
@@ -60,8 +61,8 @@ class TopFactor(BaseModel):
     """
     feature: str
     label: str
-    value: float
-    impact: float
+    value: Finite
+    impact: Finite
     favors: str | None = None
 
 
@@ -101,8 +102,8 @@ class IngestPlayedMatch(BaseModel):
     match_date: date
     home_team: str = Field(min_length=1, max_length=64)
     away_team: str = Field(min_length=1, max_length=64)
-    home_score: int = Field(ge=0)
-    away_score: int = Field(ge=0)
+    home_score: Count
+    away_score: Count
     group_name: str | None = Field(default=None, max_length=2)
 
 
@@ -274,8 +275,3 @@ async def ingest_snapshot(
             "played_matches": len(payload.played_matches),
         },
     )
-
-
-def _json(value) -> str:
-    """Serialize a JSON-compatible Python value for a parameterized INSERT."""
-    return json.dumps(value, default=str)

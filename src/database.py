@@ -31,14 +31,30 @@ POOL_TIMEOUT = 5
 READ_STATEMENT_TIMEOUT = 15
 WRITE_STATEMENT_TIMEOUT = 60
 
+# The answer when a writer connection is not set. The World Cup writer is
+# unset on purpose outside a planned re-ingest, so this is a normal state.
+WRITES_OFF = "Changing this data is switched off on this server; nothing was changed."
 
-def _make_engine(url: str, statement_timeout: int = READ_STATEMENT_TIMEOUT):
+
+# Connections per engine in each worker. Four engines in each of four workers
+# stay well under Postgres's default limit of 100, which the AuthAPI shares.
+# Writers serve one ingest or delete at a time.
+READ_POOL = (2, 3)
+WRITE_POOL = (1, 1)
+
+
+def _make_engine(
+    url: str,
+    statement_timeout: int = READ_STATEMENT_TIMEOUT,
+    pool: tuple[int, int] = READ_POOL,
+):
+    pool_size, max_overflow = pool
     return create_async_engine(
         url,
         echo=False,
         pool_pre_ping=True,
-        pool_size=5,
-        max_overflow=5,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
         pool_timeout=POOL_TIMEOUT,
         hide_parameters=True,
         connect_args={"timeout": CONNECT_TIMEOUT, "command_timeout": statement_timeout},
@@ -100,7 +116,7 @@ def _writer_engine():
                 "WORLDCUP_DB_WRITER_URL is not set; ingest is disabled."
             )
         _cached_writer_engine = _make_engine(
-            settings.worldcup_db_writer_url, WRITE_STATEMENT_TIMEOUT
+            settings.worldcup_db_writer_url, WRITE_STATEMENT_TIMEOUT, WRITE_POOL
         )
         _cached_writer_session_factory = async_sessionmaker(
             _cached_writer_engine, class_=AsyncSession, expire_on_commit=False
@@ -110,16 +126,17 @@ def _writer_engine():
 
 async def get_writer_db() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency yielding an async session bound to the worldcup
-    writer role. Intended for admin-gated endpoints only; never wire this
-    into a route reachable via has_api_key. Returns 503 when the writer
-    connection is not configured.
+    writer role. Only for routes with an admin gate (has_admin_access, or
+    has_live_admin_session for the dashboard); never on a route that only
+    has_api_key guards. tests/test_route_gates.py checks this. Returns 503
+    when the writer connection is not configured.
     """
     try:
         _writer_engine()
     except RuntimeError:
         raise HTTPException(
             status_code=503,
-            detail="Ingest is not configured on this server.",
+            detail=WRITES_OFF,
         )
     async with _cached_writer_session_factory() as session:
         yield session
@@ -162,7 +179,7 @@ def _stocks_writer_engine():
                 "STOCKS_DB_WRITER_URL is not set; stocks ingest is disabled."
             )
         _cached_stocks_writer_engine = _make_engine(
-            settings.stocks_db_writer_url, WRITE_STATEMENT_TIMEOUT
+            settings.stocks_db_writer_url, WRITE_STATEMENT_TIMEOUT, WRITE_POOL
         )
         _cached_stocks_writer_session_factory = async_sessionmaker(
             _cached_stocks_writer_engine, class_=AsyncSession, expire_on_commit=False
@@ -172,16 +189,17 @@ def _stocks_writer_engine():
 
 async def get_stocks_writer_db() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency yielding an async session bound to the stocks
-    writer role. Intended for admin-gated endpoints only; never wire this
-    into a route reachable via has_api_key. Returns 503 when the writer
-    connection is not configured.
+    writer role. Only for routes with an admin gate (has_admin_access, or
+    has_live_admin_session for the dashboard); never on a route that only
+    has_api_key guards. tests/test_route_gates.py checks this. Returns 503
+    when the writer connection is not configured.
     """
     try:
         _stocks_writer_engine()
     except RuntimeError:
         raise HTTPException(
             status_code=503,
-            detail="Ingest is not configured on this server.",
+            detail=WRITES_OFF,
         )
     async with _cached_stocks_writer_session_factory() as session:
         yield session

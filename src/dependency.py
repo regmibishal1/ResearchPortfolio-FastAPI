@@ -13,12 +13,6 @@ import hmac
 # staleness. It also lets a Cloudflare cache rule serve these responses from
 # the edge.
 READ_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600"
-WORLDCUP_CACHE_CONTROL = READ_CACHE_CONTROL
-
-
-async def set_worldcup_cache(response: Response) -> None:
-    """Attach the read-only cache policy to every World Cup GET response."""
-    response.headers["Cache-Control"] = READ_CACHE_CONTROL
 
 
 async def set_read_cache(response: Response) -> None:
@@ -28,8 +22,12 @@ async def set_read_cache(response: Response) -> None:
 # JWT secret for verifying tokens signed by AuthAPI
 JWT_SECRET_ENV = "RP_FASTAPI_JWT_SECRET"
 
-# Admin token for internal admin operations (never exposed to the UI)
-ADMIN_TOKEN_ENV = "RP_ADMIN_TOKEN"
+# Admin token for the pipeline routes (ingest), never exposed to the UI. It is
+# this service's own token: the AuthAPI's admin API has a separate one.
+# RP_ADMIN_TOKEN is the old name, once shared by both services; it is still
+# read while RP_FASTAPI_ADMIN_TOKEN is unset, and startup warns about it.
+ADMIN_TOKEN_ENV = "RP_FASTAPI_ADMIN_TOKEN"
+LEGACY_ADMIN_TOKEN_ENV = "RP_ADMIN_TOKEN"
 
 # API key for public endpoints (stats, demos), shared with the Angular UI.
 # Not truly secret (embedded in the JS bundle), but prevents trivial bot abuse.
@@ -91,6 +89,12 @@ def jwt_secret_bytes() -> bytes | None:
     return key if len(key) >= MIN_JWT_SECRET_BYTES else None
 
 
+def admin_token() -> str:
+    """The static admin token, from its own name or else the old shared one;
+    empty when neither is set (compose passes an unset variable as "")."""
+    return os.getenv(ADMIN_TOKEN_ENV) or os.getenv(LEGACY_ADMIN_TOKEN_ENV) or ""
+
+
 def _same(given: str, expected: str) -> bool:
     """Constant-time comparison on bytes; a non-ASCII header value is simply
     a mismatch instead of a TypeError."""
@@ -141,14 +145,14 @@ async def has_admin_access(credentials: HTTPAuthorizationCredentials = Depends(s
     to prevent timing attacks. For internal/admin-only endpoints only,
     this token is never issued to the UI.
     """
-    admin_token = os.getenv(ADMIN_TOKEN_ENV)
-    if not admin_token:
+    expected = admin_token()
+    if not expected:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Admin token not configured"
         )
 
-    if not _same(credentials.credentials, admin_token):
+    if not _same(credentials.credentials, expected):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid admin token"

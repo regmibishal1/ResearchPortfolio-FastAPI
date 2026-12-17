@@ -4,8 +4,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 COPY src ./src
 # Alembic migrations live alongside the app so they run inside the deployed image, as an explicit
-# operator step with a privileged URL (the service's own DATABASE_URL is read-only):
-#   docker compose run --rm -e MIGRATION_DATABASE_URL=<admin url> fastapi alembic upgrade head
+# operator step with a privileged URL (the service's own DATABASE_URL is read-only). Export
+# MIGRATION_DATABASE_URL in the shell and pass the name only, so the URL stays off the command line:
+#   docker compose run --rm -e MIGRATION_DATABASE_URL fastapi alembic upgrade head
 # The runtime container itself never invokes alembic.
 COPY alembic ./alembic
 COPY alembic.ini .

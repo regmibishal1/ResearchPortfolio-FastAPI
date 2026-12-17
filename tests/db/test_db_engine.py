@@ -143,10 +143,14 @@ def test_app_engines_carry_the_pool_and_timeout_settings(api, wc_payload, st_pay
     api.ingest("stocks", st_payload())
 
     engines = {
-        "reader": (database._cached_engine, database.READ_STATEMENT_TIMEOUT),
-        "writer": (database._cached_writer_engine, database.WRITE_STATEMENT_TIMEOUT),
-        "stocks reader": (database._cached_stocks_reader_engine, database.READ_STATEMENT_TIMEOUT),
-        "stocks writer": (database._cached_stocks_writer_engine, database.WRITE_STATEMENT_TIMEOUT),
+        "reader": (database._cached_engine, database.READ_STATEMENT_TIMEOUT, database.READ_POOL),
+        "writer": (database._cached_writer_engine, database.WRITE_STATEMENT_TIMEOUT, database.WRITE_POOL),
+        "stocks reader": (
+            database._cached_stocks_reader_engine, database.READ_STATEMENT_TIMEOUT, database.READ_POOL
+        ),
+        "stocks writer": (
+            database._cached_stocks_writer_engine, database.WRITE_STATEMENT_TIMEOUT, database.WRITE_POOL
+        ),
     }
 
     async def command_timeout(engine):
@@ -154,11 +158,11 @@ def test_app_engines_carry_the_pool_and_timeout_settings(api, wc_payload, st_pay
             raw = await conn.get_raw_connection()
             return raw.driver_connection._config.command_timeout
 
-    for name, (engine, timeout) in engines.items():
+    for name, (engine, timeout, (size, overflow)) in engines.items():
         assert engine is not None, name
         pool = engine.sync_engine.pool
         assert isinstance(pool, AsyncAdaptedQueuePool), name
-        assert (pool.size(), pool.timeout()) == (5, database.POOL_TIMEOUT), name
+        assert (pool.size(), pool._max_overflow, pool.timeout()) == (size, overflow, database.POOL_TIMEOUT), name
         assert pool._pre_ping is True, name
         assert engine.sync_engine.hide_parameters is True, name
         assert api.call(command_timeout, engine) == timeout, name

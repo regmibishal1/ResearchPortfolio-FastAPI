@@ -14,6 +14,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from src import request_stats  # noqa: E402
+from src.database import WRITES_OFF  # noqa: E402
 from src.endpoints.manage import diff_teams  # noqa: E402
 from src.main import app  # noqa: E402
 
@@ -153,11 +154,24 @@ def test_deleting_a_run_needs_an_admin():
     assert _delete("/manage/worldcup/runs/1", _token(role="USER")).status_code == 403
 
 
-def test_deleting_without_a_writer_connection_returns_503():
-    assert _delete("/manage/stocks/runs/1", _token(role="ADMIN")).status_code == 503
+@pytest.mark.parametrize("kind", ["worldcup", "stocks"])
+def test_deleting_without_a_writer_connection_returns_503(authapi, kind):
+    response = _delete(f"/manage/{kind}/runs/1", _token(role="ADMIN"))
+    assert response.status_code == 503
+    assert response.json()["detail"] == WRITES_OFF
 
 
-def test_deleting_a_missing_run_is_a_404_and_writes_nothing():
+@pytest.mark.parametrize("kind", ["worldcup", "stocks"])
+def test_ingest_without_a_writer_connection_returns_503(monkeypatch, kind):
+    monkeypatch.setenv("RP_FASTAPI_ADMIN_TOKEN", "an-admin-token-for-tests")
+    response = client.post(
+        f"/{kind}/ingest", json={}, headers={"Authorization": "Bearer an-admin-token-for-tests"}
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == WRITES_OFF
+
+
+def test_deleting_a_missing_run_is_a_404_and_writes_nothing(authapi):
     from src.database import get_writer_db
 
     session = _FakeSession(found=False)
@@ -170,7 +184,7 @@ def test_deleting_a_missing_run_is_a_404_and_writes_nothing():
     assert session.statements == [] and not session.committed
 
 
-def test_deleting_a_run_removes_it_in_one_statement():
+def test_deleting_a_run_removes_it_in_one_statement(authapi):
     from src.database import get_writer_db
 
     session = _FakeSession(found=True)
@@ -184,3 +198,22 @@ def test_deleting_a_run_removes_it_in_one_statement():
     assert len(session.statements) == 1
     assert str(session.statements[0]).startswith("DELETE FROM worldcup.runs")
     assert session.committed
+
+
+@pytest.mark.parametrize("field,env,path", [
+    ("worldcup_db_writer_url", "WORLDCUP_DB_WRITER_URL", "/manage/worldcup/runs/1"),
+    ("stocks_db_writer_url", "STOCKS_DB_WRITER_URL", "/manage/stocks/runs/1"),
+])
+def test_a_blank_writer_url_is_the_same_clean_503(authapi, monkeypatch, field, env, path):
+    # Compose passes an unset .env value as an empty string.
+    from src import database
+    from src.config import Settings, settings
+
+    monkeypatch.setenv(env, "")
+    assert getattr(Settings(), field) == ""
+    monkeypatch.setattr(settings, field, "")
+    for name in ("_cached_writer_engine", "_cached_stocks_writer_engine"):
+        monkeypatch.setattr(database, name, None)
+    response = _delete(path, _token(role="ADMIN"))
+    assert response.status_code == 503
+    assert response.json()["detail"] == WRITES_OFF

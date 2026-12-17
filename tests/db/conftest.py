@@ -5,7 +5,8 @@ postgresql+asyncpg://postgres:<password>@localhost:5432/postgres. Each test
 session then creates its own database, builds the schema with the repo's
 Alembic migrations, creates a login user for each of the four
 least-privilege roles, and drops all of it again at the end. Without the
-variable every test in this folder is skipped.
+variable every test in this folder is skipped, unless REQUIRE_DATABASE_TESTS
+is 1 (as in CI), which makes them fail instead.
 
 The app's engines are cached per event loop, so every request in a module
 goes through one TestClient opened as a context manager (one loop for the
@@ -38,6 +39,8 @@ from src.config import settings  # noqa: E402
 from src.main import app  # noqa: E402
 
 DB_URL_ENV = "TEST_DATABASE_URL"
+# Set in CI, where a skipped database test would hide a missing database.
+REQUIRE_ENV = "REQUIRE_DATABASE_TESTS"
 SKIP_REASON = (
     f"{DB_URL_ENV} is not set; these tests need a throwaway Postgres "
     "(see Tests in README.md)"
@@ -117,6 +120,8 @@ class Postgres:
 def pg():
     raw = os.getenv(DB_URL_ENV)
     if not raw:
+        if os.getenv(REQUIRE_ENV) == "1":
+            pytest.fail(f"{REQUIRE_ENV} is set but {DB_URL_ENV} is not")
         pytest.skip(SKIP_REASON)
     server = make_url(raw)
     name = f"rp_test_{secrets.token_hex(4)}"
@@ -195,7 +200,7 @@ def api(pg):
     jwt_secret = secrets.token_bytes(48)
     admin_token = secrets.token_urlsafe(32)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("RP_ADMIN_TOKEN", admin_token)
+        mp.setenv("RP_FASTAPI_ADMIN_TOKEN", admin_token)
         mp.setenv("RP_FASTAPI_JWT_SECRET", base64.b64encode(jwt_secret).decode())
         for field, suffix in SETTINGS_URLS.items():
             setattr(settings, field, render(pg.urls[suffix]))

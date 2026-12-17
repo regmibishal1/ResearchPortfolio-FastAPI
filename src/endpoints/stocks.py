@@ -1,8 +1,8 @@
-"""EDGAR fundamentals signal endpoints.
+"""Stocks fundamentals signal endpoints.
 
 All endpoints read from the `stocks` schema in Postgres. They are read-only
 and authenticate as the `stocks_reader` role. Writes are the responsibility of
-the ingestion script in the edgar-signals analysis repo.
+the admin-gated /stocks/ingest route, fed by the analysis pipeline.
 
 Endpoints
 ---------

@@ -11,15 +11,17 @@ from src.endpoints import health, manage, manage_delete, stats, stocks, stocks_a
 from src.dependency import (
     ADMIN_TOKEN_ENV,
     API_KEY_ENV,
+    LEGACY_ADMIN_TOKEN_ENV,
+    admin_token,
     has_admin_access,
     has_admin_role,
     has_api_key,
     set_no_store,
     set_read_cache,
-    set_worldcup_cache,
     jwt_secret_bytes,
 )
 from src.logging_config import setup_logging
+from src.session_check import AUTHAPI_API_KEY_ENV, AUTHAPI_URL_ENV, session_check_configured
 from src.middleware import RequestLoggingMiddleware
 from src.validation_errors import validation_error_handler
 
@@ -36,12 +38,22 @@ async def lifespan(_app: FastAPI):
     # public data keep working while a gated route answers 500.
     if not os.getenv(API_KEY_ENV):
         logger.error("Startup check: %s is not set; API-key routes will fail", API_KEY_ENV)
-    if not os.getenv(ADMIN_TOKEN_ENV):
+    if not admin_token():
         logger.error("Startup check: %s is not set; admin routes will fail", ADMIN_TOKEN_ENV)
+    elif not os.getenv(ADMIN_TOKEN_ENV):
+        logger.warning(
+            "Startup check: %s is not set; using the old shared %s until it is",
+            ADMIN_TOKEN_ENV, LEGACY_ADMIN_TOKEN_ENV,
+        )
     if jwt_secret_bytes() is None:
         logger.error(
             "Startup check: the JWT secret is missing, not base64, or under 32 bytes; "
             "dashboard routes will fail"
+        )
+    if not session_check_configured():
+        logger.warning(
+            "Startup check: %s or %s is not set; dashboard deletes will be refused",
+            AUTHAPI_URL_ENV, AUTHAPI_API_KEY_ENV,
         )
     yield
 
@@ -97,7 +109,7 @@ app.include_router(
     worldcup.router,
     prefix="/worldcup",
     tags=["worldcup"],
-    dependencies=[Depends(has_api_key), Depends(set_worldcup_cache)],
+    dependencies=[Depends(has_api_key), Depends(set_read_cache)],
 )
 
 # World Cup 2026 admin, write endpoint used by the prediction pipeline
@@ -112,7 +124,7 @@ app.include_router(
     dependencies=[Depends(has_admin_access)],
 )
 
-# EDGAR fundamentals signals, read-only endpoints backed by the stocks
+# Stocks fundamentals signals, read-only endpoints backed by the stocks
 # Postgres schema. Same API-key gate as /stats; database connection
 # authenticates as stocks_reader (SELECT-only role).
 app.include_router(
@@ -122,7 +134,7 @@ app.include_router(
     dependencies=[Depends(has_api_key), Depends(set_read_cache)],
 )
 
-# Stocks admin, write endpoint used by the edgar-signals pipeline. Gated by
+# Stocks admin, write endpoint used by the stocks analysis pipeline. Gated by
 # the admin bearer token and authenticates as stocks_writer for DB writes.
 # Separate router so the read endpoints never get writer credentials wired
 # into their request scope.

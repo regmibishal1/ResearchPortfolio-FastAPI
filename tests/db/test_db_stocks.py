@@ -137,7 +137,7 @@ def test_manage_lists_stocks_runs_with_company_counts(api, st_payload):
     assert runs[0]["universe_size"] == 500 and runs[0]["start_date"] == "2016-01-01"
 
 
-def test_admin_delete_removes_the_run_and_everything_in_it(api, pg, st_payload):
+def test_admin_delete_removes_the_run_and_everything_in_it(api, pg, st_payload, authapi):
     keep = _ingest(api, st_payload(as_of_date="2026-10-01"))
     gone = _ingest(api, st_payload(as_of_date="2026-11-01"))
 

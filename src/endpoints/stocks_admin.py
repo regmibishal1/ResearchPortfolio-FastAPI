@@ -6,10 +6,9 @@ never exposed to the UI.
 
 Endpoints
 ---------
-POST /stocks/ingest    push an analysis snapshot from the edgar-signals pipeline
+POST /stocks/ingest    push an analysis snapshot from the stocks pipeline
 """
 
-import json
 import logging
 from datetime import date, datetime
 
@@ -19,6 +18,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_stocks_writer_db
+from src.ingest_fields import Count, Finite, Int32, JsonObject, Numeric12_5, PositiveCount
+from src.ingest_fields import to_json as _json
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -30,25 +31,25 @@ router = APIRouter()
 class IngestRunMeta(BaseModel):
     as_of_date: date
     label: str | None = Field(default=None, max_length=64)
-    universe_size: int = Field(gt=0)
-    n_events: int = Field(ge=0)
+    universe_size: PositiveCount
+    n_events: Count
     start_date: date
     end_date: date
     run_timestamp_utc: datetime
     # Headline walk-forward evaluation numbers. Free-form so the report format
     # can evolve without a migration; stored in the runs.metrics JSONB. Only
     # numbers (or null): the read routes and /history treat them as floats.
-    metrics: dict[str, float | None] = {}
-    metadata: dict = {}
+    metrics: dict[str, Finite | None] = {}
+    metadata: JsonObject = {}
 
 
 class IngestSector(BaseModel):
     sector: str = Field(min_length=1, max_length=16)
     sector_name: str = Field(min_length=1, max_length=64)
-    n_names: int = Field(ge=0)
-    mean_sue: float | None = None
-    mean_predicted_vol: float | None = None
-    mean_exret_63: float | None = None
+    n_names: Count
+    mean_sue: Numeric12_5 | None = None
+    mean_predicted_vol: Numeric12_5 | None = None
+    mean_exret_63: Numeric12_5 | None = None
 
 
 class IngestCompany(BaseModel):
@@ -56,21 +57,21 @@ class IngestCompany(BaseModel):
     sector: str = Field(min_length=1, max_length=16)
     company_name: str | None = Field(default=None, max_length=128)
     filed: date | None = None
-    sue: float | None = None
-    rev_sue: float | None = None
-    ni_sue: float | None = None
-    lag_days: int | None = None
-    pre_vol: float | None = None
-    predicted_vol: float | None = None
-    exret_63: float | None = None
+    sue: Numeric12_5 | None = None
+    rev_sue: Numeric12_5 | None = None
+    ni_sue: Numeric12_5 | None = None
+    lag_days: Int32 | None = None
+    pre_vol: Numeric12_5 | None = None
+    predicted_vol: Numeric12_5 | None = None
+    exret_63: Numeric12_5 | None = None
     sue_quintile: int | None = Field(default=None, ge=1, le=5)
 
 
 class IngestTrackRecord(BaseModel):
     period_label: str = Field(min_length=1, max_length=16)
-    ic: float | None = None
-    long_short_ret: float | None = None
-    n: int | None = None
+    ic: Numeric12_5 | None = None
+    long_short_ret: Numeric12_5 | None = None
+    n: Int32 | None = None
 
 
 class IngestPayload(BaseModel):
@@ -241,8 +242,3 @@ async def ingest_snapshot(
             "track_record": len(payload.track_record),
         },
     )
-
-
-def _json(value) -> str:
-    """Serialize a JSON-compatible Python value for a parameterized INSERT."""
-    return json.dumps(value, default=str)
