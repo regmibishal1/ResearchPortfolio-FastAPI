@@ -151,3 +151,7 @@ docker compose run --rm -e MIGRATION_DATABASE_URL fastapi alembic upgrade head
 ```
 
 Never run `alembic downgrade` against a server whose data you want to keep: the first downgrades drop whole schemas. Take a fresh dump first. Applied migrations are never edited; a schema change is a new migration.
+
+## License
+
+All rights reserved. The code is shared to show my work; it is not licensed for reuse.
