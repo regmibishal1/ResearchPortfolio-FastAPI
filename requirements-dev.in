@@ -2,4 +2,5 @@
 #   pip-compile --generate-hashes --allow-unsafe requirements-dev.in
 -c requirements.txt
 pytest
+# Starlette's test client uses it, ahead of httpx.
 httpx2
