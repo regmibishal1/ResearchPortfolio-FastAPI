@@ -122,7 +122,8 @@ class HistoryResponse(BaseModel):
 async def _latest_run(db: AsyncSession, as_of_date: date | None = None) -> StocksRun:
     """Return the most recent snapshot, optionally pinned to a specific date.
     Ordered by as_of_date then run_timestamp_utc so multiple same-day labels
-    resolve to the chronologically last write.
+    resolve to the chronologically last write; the id settles two runs with
+    the same timestamp.
     """
     query = select(StocksRun)
     if as_of_date is not None:
@@ -131,6 +132,7 @@ async def _latest_run(db: AsyncSession, as_of_date: date | None = None) -> Stock
         query.order_by(
             StocksRun.as_of_date.desc(),
             StocksRun.run_timestamp_utc.desc(),
+            StocksRun.id.desc(),
         ).limit(1)
     )
     run = result.scalar_one_or_none()
@@ -236,7 +238,7 @@ async def get_companies(
     query = select(StocksCompany).where(StocksCompany.run_id == run.id)
     if sector:
         query = query.where(StocksCompany.sector == sector)
-    query = query.order_by(StocksCompany.sue.desc().nullslast()).limit(limit)
+    query = query.order_by(StocksCompany.sue.desc().nullslast(), StocksCompany.ticker).limit(limit)
 
     result = await db.execute(query)
     companies = [_company_to_row(c) for c in result.scalars().all()]
@@ -277,7 +279,7 @@ async def get_company(
         FROM stocks.companies c
         JOIN stocks.runs r ON r.id = c.run_id
         WHERE c.ticker = :ticker
-        ORDER BY r.as_of_date, r.run_timestamp_utc
+        ORDER BY r.as_of_date, r.run_timestamp_utc, r.id
         """
     )
     rows = await db.execute(sql, {"ticker": ticker})
@@ -341,7 +343,7 @@ async def get_history(
         """
         SELECT as_of_date, label, (metrics ->> :metric)::float AS value
         FROM stocks.runs
-        ORDER BY as_of_date, run_timestamp_utc
+        ORDER BY as_of_date, run_timestamp_utc, id
         """
     )
     rows = await db.execute(sql, {"metric": metric})
