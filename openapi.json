@@ -2679,6 +2679,8 @@
             "name": "run_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Run Id",
               "type": "integer"
             }
@@ -2724,6 +2726,8 @@
             "required": true,
             "schema": {
               "description": "Run id of the earlier snapshot",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Before",
               "type": "integer"
             }
@@ -2735,6 +2739,8 @@
             "required": true,
             "schema": {
               "description": "Run id of the later snapshot",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "After",
               "type": "integer"
             }
@@ -2814,6 +2820,8 @@
             "name": "run_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Run Id",
               "type": "integer"
             }

@@ -10,6 +10,7 @@ GET /manage/stocks/runs         Every stocks snapshot
 """
 import logging
 from datetime import date, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -20,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from src import request_stats
 from src.database import get_db, get_stocks_db
 from src.models import StocksCompany, StocksRun, WorldCupRun, WorldCupTeamProbability
+from src.param_fields import RowId
 
 logger = logging.getLogger(__name__)
 
@@ -183,8 +185,8 @@ async def worldcup_runs(db: AsyncSession = Depends(get_db)) -> WorldCupRunsRespo
 
 @router.get("/worldcup/diff", response_model=WorldCupDiffResponse)
 async def worldcup_diff(
-    before: int = Query(..., description="Run id of the earlier snapshot"),
-    after: int = Query(..., description="Run id of the later snapshot"),
+    before: Annotated[RowId, Query(description="Run id of the earlier snapshot")],
+    after: Annotated[RowId, Query(description="Run id of the later snapshot")],
     db: AsyncSession = Depends(get_db),
 ) -> WorldCupDiffResponse:
     runs = {r.id: r for r in await _worldcup_runs(db, [before, after])}
