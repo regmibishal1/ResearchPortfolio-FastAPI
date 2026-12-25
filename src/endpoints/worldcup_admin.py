@@ -23,8 +23,10 @@ from src.ingest_fields import (
     Count,
     Finite,
     JsonObject,
+    Label,
     Numeric7_1,
     PositiveCount,
+    SnapshotDate,
     SnapshotPayload,
     Timestamp,
     unique_by,
@@ -40,8 +42,8 @@ router = APIRouter()
 # ---------------------------------------------------------------------------
 class IngestRunMeta(BaseModel):
     tournament_key: str = Field(default="2026", min_length=1, max_length=16)
-    as_of_date: date
-    label: str | None = Field(default=None, max_length=64)
+    as_of_date: SnapshotDate
+    label: Label = None
     n_simulations: PositiveCount
     n_played_matches_locked: Count
     run_timestamp_utc: Timestamp

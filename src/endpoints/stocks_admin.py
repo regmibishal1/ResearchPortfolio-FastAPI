@@ -14,7 +14,7 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,8 +24,10 @@ from src.ingest_fields import (
     Finite,
     Int32,
     JsonObject,
+    Label,
     Numeric12_5,
     PositiveCount,
+    SnapshotDate,
     SnapshotPayload,
     Timestamp,
     unique_by,
@@ -40,8 +42,8 @@ router = APIRouter()
 # Payload schemas
 # ---------------------------------------------------------------------------
 class IngestRunMeta(BaseModel):
-    as_of_date: date
-    label: str | None = Field(default=None, max_length=64)
+    as_of_date: SnapshotDate
+    label: Label = None
     universe_size: PositiveCount
     n_events: Count
     start_date: date
@@ -52,6 +54,12 @@ class IngestRunMeta(BaseModel):
     # numbers (or null): the read routes and /history treat them as floats.
     metrics: dict[str, Finite | None] = {}
     metadata: JsonObject = {}
+
+    @model_validator(mode="after")
+    def _starts_before_it_ends(self) -> "IngestRunMeta":
+        if self.start_date > self.end_date:
+            raise ValueError("start_date is after end_date")
+        return self
 
 
 class IngestSector(BaseModel):
