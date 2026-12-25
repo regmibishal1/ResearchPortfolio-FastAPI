@@ -165,6 +165,18 @@ STAGE_COLUMNS: dict[str, str] = {
 }
 StageLiteral = Literal["winner", "final", "sf", "qf", "r16", "r32"]
 
+# Teams level on title odds rank by how far they got, then by name. Once the
+# champion is known every other team is level at zero.
+BEST_FIRST = (
+    WorldCupTeamProbability.winner_pct.desc(),
+    WorldCupTeamProbability.final_pct.desc(),
+    WorldCupTeamProbability.sf_pct.desc(),
+    WorldCupTeamProbability.qf_pct.desc(),
+    WorldCupTeamProbability.r16_pct.desc(),
+    WorldCupTeamProbability.r32_pct.desc(),
+    WorldCupTeamProbability.team,
+)
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -176,7 +188,8 @@ async def _latest_run(
 ) -> WorldCupRun:
     """Return the most recent run for a tournament, optionally pinned to a
     specific snapshot date. Ordered by as_of_date then run_timestamp_utc so
-    multiple same-day labels resolve to the chronologically last write.
+    multiple same-day labels resolve to the chronologically last write; the
+    id settles two runs with the same timestamp.
     """
     query = select(WorldCupRun).where(WorldCupRun.tournament_key == tournament_key)
     if as_of_date is not None:
@@ -185,6 +198,7 @@ async def _latest_run(
         query.order_by(
             WorldCupRun.as_of_date.desc(),
             WorldCupRun.run_timestamp_utc.desc(),
+            WorldCupRun.id.desc(),
         )
         .limit(1)
     )
@@ -227,7 +241,7 @@ async def get_latest(
     result = await db.execute(
         select(WorldCupTeamProbability)
         .where(WorldCupTeamProbability.run_id == run.id)
-        .order_by(WorldCupTeamProbability.winner_pct.desc())
+        .order_by(*BEST_FIRST)
         .limit(limit)
     )
     rows = result.scalars().all()
@@ -361,7 +375,7 @@ async def get_history(
         latest_rows = await db.execute(
             select(WorldCupTeamProbability.team)
             .where(WorldCupTeamProbability.run_id == latest.id)
-            .order_by(WorldCupTeamProbability.winner_pct.desc())
+            .order_by(*BEST_FIRST)
             .limit(10)
         )
         team_list = [t for (t,) in latest_rows.all()]
@@ -383,7 +397,7 @@ async def get_history(
         JOIN worldcup.runs r ON r.id = tp.run_id
         WHERE r.tournament_key = :tk
           AND tp.team = ANY(:teams)
-        ORDER BY tp.team, r.as_of_date, r.run_timestamp_utc
+        ORDER BY tp.team, r.as_of_date, r.run_timestamp_utc, r.id
         """
     )
     result = await db.execute(sql, {"tk": tournament, "teams": team_list})

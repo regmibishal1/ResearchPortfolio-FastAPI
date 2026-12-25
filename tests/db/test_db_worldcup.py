@@ -167,7 +167,7 @@ def test_latest_is_the_last_write_on_the_newest_date_labeled_or_not(api, wc_payl
 def test_as_of_date_and_tournament_pick_a_specific_snapshot(api, wc_payload):
     older = _ingest(api, wc_payload(as_of_date="2026-06-19", champion="Brazil"))
     _ingest(api, wc_payload(as_of_date="2026-06-20"))
-    other = _ingest(api, wc_payload(as_of_date="2030-06-01", tournament_key="2030", champion="France"))
+    other = _ingest(api, wc_payload(as_of_date="2025-06-01", tournament_key="2030", champion="France"))
 
     assert api.get("/worldcup/latest", as_of_date="2026-06-19").json()["run"]["id"] == older
     assert api.get("/worldcup/bracket", as_of_date="2026-06-19").json()["champion"] == "Brazil"
@@ -195,3 +195,36 @@ def test_admin_delete_removes_the_run_and_everything_in_it(api, pg, wc_payload, 
     assert kept == 3
 
     assert api.manage_delete(f"/worldcup/runs/{gone}").status_code == 404
+
+
+def test_teams_level_on_title_odds_rank_by_how_far_they_got(api, wc_payload):
+    # As after the final: the champion at 100 and everyone else at 0, pushed
+    # in an order that is not the ranking.
+    payload = wc_payload(teams={f"Team {i:02d}": 0.0 for i in range(12)} | {"Winner": 100.0})
+    rows = {row["team"]: row for row in payload["team_probabilities"]}
+    rows["Team 11"]["final_pct"] = 100.0
+    rows["Team 07"]["sf_pct"] = rows["Team 03"]["sf_pct"] = 100.0
+    rows["Team 09"]["qf_pct"] = 100.0
+    rows["Team 05"]["r16_pct"] = 100.0
+    rows["Team 10"]["r32_pct"] = 100.0
+    api.ingest("worldcup", payload)
+
+    ranked = ["Winner", "Team 11", "Team 03", "Team 07", "Team 09", "Team 05", "Team 10",
+              "Team 00", "Team 01", "Team 02", "Team 04", "Team 06", "Team 08"]
+    assert [r["team"] for r in api.get("/worldcup/latest").json()["leaderboard"]] == ranked
+    assert [r["team"] for r in api.get("/worldcup/latest", limit=3).json()["leaderboard"]] == ranked[:3]
+    assert [r["team"] for r in api.get("/worldcup/history").json()["series"]] == ranked[:10]
+
+
+def test_the_later_run_wins_when_two_carry_the_same_timestamp(api, pg, wc_payload):
+    stamp = "2026-06-20T12:00:00+00:00"
+    plain = _ingest(api, wc_payload(timestamp=stamp))
+    rerun = _ingest(api, wc_payload(timestamp=stamp, label="evening"))
+    assert rerun > plain
+    # Rewriting the first row moves it behind the second one on disk.
+    for run_id in (plain, rerun, plain):
+        pg.sql("UPDATE worldcup.runs SET n_simulations = n_simulations + 1 WHERE id = :id", {"id": run_id})
+        for path in ("latest", "played-matches"):
+            assert api.get(f"/worldcup/{path}").json()["run"]["id"] == rerun
+        points = api.get("/worldcup/history", teams="Spain").json()["series"][0]["points"]
+        assert [p["label"] for p in points] == [None, "evening"]

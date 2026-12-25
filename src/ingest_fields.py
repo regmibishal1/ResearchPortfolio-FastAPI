@@ -5,10 +5,10 @@ payload is read, instead of failing the insert.
 """
 import json
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, model_validator
 
 # No NaN or infinity: Postgres JSONB rejects them and JSON answers cannot
 # carry them.
@@ -51,6 +51,26 @@ def _in_utc_range(value: datetime) -> datetime:
 # timestamptz: the driver converts to UTC, which fails for the first and last
 # hours a datetime can hold.
 Timestamp = Annotated[datetime, AfterValidator(_in_utc_range)]
+
+
+def _label(value: Any) -> Any:
+    return (value.strip() or None) if isinstance(value, str) else value
+
+
+# An empty label would be a second run beside the unlabeled one for that date.
+Label = Annotated[str | None, Field(max_length=64), BeforeValidator(_label)]
+
+
+def _not_in_the_future(value: date) -> date:
+    # A day of slack for a runner whose local date is ahead of UTC.
+    if value > datetime.now(timezone.utc).date() + timedelta(days=1):
+        raise ValueError("is in the future")
+    return value
+
+
+# The newest date is what the read routes serve, so a mistyped future one
+# would hide every later snapshot until an admin deleted it.
+SnapshotDate = Annotated[date, AfterValidator(_not_in_the_future)]
 
 
 def unique_by(*fields: str) -> AfterValidator:

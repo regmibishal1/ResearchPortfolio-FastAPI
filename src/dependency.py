@@ -8,11 +8,11 @@ import binascii
 import hmac
 
 # Cache policy for the public read-only data (World Cup and stocks). Each
-# snapshot changes at most a few times a day, so a short browser cache plus a
-# longer serve-stale window keeps repeat visits fast without risking
-# staleness. It also lets a Cloudflare cache rule serve these responses from
-# the edge.
-READ_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600"
+# snapshot changes at most a few times a day, so a short cache keeps repeat
+# visits fast. It also lets a Cloudflare cache rule serve these responses from
+# the edge. Nothing purges either cache, so a deleted or replaced snapshot can
+# still be served for as long as this allows: about six minutes.
+READ_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=60"
 
 
 async def set_read_cache(response: Response) -> None:

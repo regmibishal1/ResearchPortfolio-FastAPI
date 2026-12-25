@@ -1,6 +1,7 @@
 """What the two ingest payloads refuse before anything reaches the database,
 and that the message says where to look."""
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from pydantic import ValidationError
@@ -106,3 +107,31 @@ def test_a_served_blob_must_be_an_object_or_null(name):
         assert f"{name} must be an object or null" in error["msg"]
     for fine in ({"a": 1}, {}, None):
         worldcup_admin.IngestPayload.model_validate(worldcup_payload(metadata={name: fine}))
+
+
+BOTH = pytest.mark.parametrize("module,payload", [
+    (stocks_admin, stocks_payload()), (worldcup_admin, worldcup_payload()),
+], ids=["stocks", "worldcup"])
+
+
+@BOTH
+@pytest.mark.parametrize("sent,stored", [("", None), ("  ", None), (None, None), (" evening ", "evening")])
+def test_an_empty_label_is_no_label(module, payload, sent, stored):
+    assert module.IngestPayload.model_validate(_with(payload, ["meta", "label"], sent)).meta.label == stored
+
+
+@BOTH
+def test_a_snapshot_from_the_future_is_refused(module, payload):
+    today = datetime.now(timezone.utc).date()
+    # A runner east of UTC can already be on tomorrow's date.
+    for fine in (today, today + timedelta(days=1)):
+        changed = _with(payload, ["meta", "as_of_date"], fine.isoformat())
+        assert module.IngestPayload.model_validate(changed).meta.as_of_date == fine
+    error = _error(module, _with(payload, ["meta", "as_of_date"], (today + timedelta(days=3)).isoformat()))
+    assert error["loc"] == ("meta", "as_of_date")
+
+
+def test_a_stocks_window_that_ends_before_it_starts_is_refused():
+    error = _error(stocks_admin, _with(stocks_payload(), ["meta", "start_date"], "2026-11-02"))
+    assert "start_date is after end_date" in error["msg"]
+    stocks_admin.IngestPayload.model_validate(_with(stocks_payload(), ["meta", "start_date"], "2026-11-01"))

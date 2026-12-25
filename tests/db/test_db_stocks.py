@@ -147,3 +147,33 @@ def test_admin_delete_removes_the_run_and_everything_in_it(api, pg, st_payload, 
         [(count,)] = pg.sql(f"SELECT count(*) FROM stocks.{table} WHERE run_id = :rid", {"rid": gone})
         assert count == 0, table
     assert api.manage_delete(f"/stocks/runs/{gone}").status_code == 404
+
+
+def test_the_later_run_wins_when_two_carry_the_same_timestamp(api, pg, st_payload):
+    stamp = "2026-11-01T06:00:00+00:00"
+    plain = _ingest(api, st_payload(timestamp=stamp))
+    rerun = _ingest(api, st_payload(timestamp=stamp, label="rerun"))
+    assert rerun > plain
+    for run_id in (plain, rerun, plain):
+        pg.sql("UPDATE stocks.runs SET n_events = n_events + 1 WHERE id = :id", {"id": run_id})
+        assert api.get("/stocks/latest").json()["run"]["id"] == rerun
+        assert [p["label"] for p in api.get("/stocks/history").json()["points"]] == [None, "rerun"]
+        assert [p["label"] for p in api.get("/stocks/company/AAPL").json()["history"]] == [None, "rerun"]
+
+
+def test_companies_level_on_sue_come_back_by_ticker(api, st_payload):
+    tickers = ["MMM", "ZTS", "ABT", "KO", "GE"]
+    companies = [{"ticker": t, "sector": "XLK", "sue": None if t in ("KO", "GE") else 1.5} for t in tickers]
+    _ingest(api, st_payload(companies=companies))
+    assert [c["ticker"] for c in api.get("/stocks/companies").json()["companies"]] == [
+        "ABT", "MMM", "ZTS", "GE", "KO"]
+
+
+def test_an_empty_label_replaces_the_unlabeled_run(api, st_payload):
+    assert _ingest(api, st_payload()) == _ingest(api, st_payload(label=" "))
+    assert len(api.get("/stocks/history").json()["points"]) == 1
+
+
+def test_reads_may_be_cached_for_a_few_minutes_only(api, st_payload):
+    _ingest(api, st_payload())
+    assert api.get("/stocks/latest").headers["cache-control"] == "public, max-age=300, stale-while-revalidate=60"
