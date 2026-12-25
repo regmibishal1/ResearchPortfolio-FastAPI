@@ -145,15 +145,28 @@ def test_a_full_size_jwt_secret_is_used(monkeypatch):
     assert dependency.jwt_secret_bytes() == key
 
 
-def test_startup_reports_missing_configuration(monkeypatch, caplog):
-    monkeypatch.delenv("RP_FASTAPI_ADMIN_TOKEN", raising=False)
+# Docker Compose passes a variable that is missing from .env as an empty string.
+@pytest.mark.parametrize("admin_token", [None, ""], ids=["unset", "empty"])
+def test_startup_reports_missing_configuration(monkeypatch, caplog, admin_token):
+    if admin_token is None:
+        monkeypatch.delenv("RP_FASTAPI_ADMIN_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("RP_FASTAPI_ADMIN_TOKEN", admin_token)
     monkeypatch.setenv("RP_FASTAPI_JWT_SECRET", "")
     with caplog.at_level(logging.ERROR):
         with TestClient(app):
             pass
     messages = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
-    assert any(m.startswith("Startup check:") and "RP_FASTAPI_ADMIN_TOKEN" in m for m in messages)
+    assert "Startup check: RP_FASTAPI_ADMIN_TOKEN is not set; admin routes will fail" in messages
     assert any(m.startswith("Startup check:") and "JWT secret" in m for m in messages)
+
+
+def test_startup_says_nothing_about_a_token_that_is_set(monkeypatch, caplog):
+    monkeypatch.setenv("RP_FASTAPI_ADMIN_TOKEN", "the-fastapi-token")
+    with caplog.at_level(logging.DEBUG):
+        with TestClient(app):
+            pass
+    assert not [r.getMessage() for r in caplog.records if "ADMIN_TOKEN" in r.getMessage()]
 
 
 def _ingest_with(token: str):
