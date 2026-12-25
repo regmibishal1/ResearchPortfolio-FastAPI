@@ -117,7 +117,8 @@ async def ingest_snapshot(
 
     Idempotent: re-posting the same (as_of_date, label), unlabeled included,
     upserts the run row and replaces every satellite row inside one
-    transaction.
+    transaction. A metric or metadata key the payload leaves out keeps its
+    stored value; sending null clears it.
     """
     logger.info(
         "stocks ingest as_of=%s label=%s universe=%d companies=%d sectors=%d",
@@ -145,8 +146,8 @@ async def ingest_snapshot(
                         start_date        = EXCLUDED.start_date,
                         end_date          = EXCLUDED.end_date,
                         run_timestamp_utc = EXCLUDED.run_timestamp_utc,
-                        metrics           = EXCLUDED.metrics,
-                        metadata          = EXCLUDED.metadata
+                        metrics           = runs.metrics || EXCLUDED.metrics,
+                        metadata          = runs.metadata || EXCLUDED.metadata
                 RETURNING id
                 """
             ),
