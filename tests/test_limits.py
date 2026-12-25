@@ -92,9 +92,44 @@ def test_non_finite_sampler_params_are_rejected():
     assert response.json()["detail"][0]["input"] == "inf"
 
 
+def _raw_sample(body: str):
+    # A server error is an answer to check here, not an exception to raise.
+    return TestClient(app, raise_server_exceptions=False).post(
+        "/stats/sample",
+        content=body,
+        headers={"Content-Type": "application/json", "X-API-Key": API_KEY},
+    )
+
+
+@pytest.mark.parametrize("depth", [900, 1000, 1500, 2000, 4000, 8000, 16000, 30000])
+def test_a_deeply_nested_body_is_refused_not_a_crash(depth):
+    response = _raw_sample('{"distribution": "normal", "params": ' + "[" * depth + "]" * depth + "}")
+    # 400 is FastAPI's answer once the JSON parser itself gives up.
+    assert response.status_code in (400, 422)
+    if response.status_code == 422:
+        assert response.json()["detail"][0]["loc"] == ["body", "params"]
+
+
+def test_an_input_too_deep_to_echo_is_left_out():
+    [error] = _raw_sample('{"distribution": "normal", "params": ' + "[" * 2000 + "]" * 2000 + "}").json()["detail"]
+    assert error["type"] == "dict_type"
+    assert "input" not in error
+
+
+@pytest.mark.parametrize("body,where", [
+    ('{"distribution": "\\ud800", "params": {}}', ["body", "distribution"]),
+    ('{"distribution": "normal", "params": {"\\ud800": "x"}}', ["body", "params"]),
+    ('{"distribution": "normal", "params": [{"\\ud800": 1}]}', ["body", "params"]),
+], ids=["value", "key", "key-in-the-input"])
+def test_half_a_surrogate_pair_is_refused_not_a_crash(body, where):
+    response = _raw_sample(body)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"][:2] == where
+
+
 def test_params_numpy_refuses_are_a_400_not_a_500():
-    # In range for the model, but not a valid Poisson rate for numpy.
-    assert _sample({"lam": 1e9 + 0.0}, "poisson").status_code in (200, 400)
+    # The largest rate the model lets through is one numpy can sample.
+    assert _sample({"lambda": 1e9}, "poisson").status_code == 200
     assert _sample({"n": -5, "p": 0.5}, "binomial").status_code == 400
 
 
