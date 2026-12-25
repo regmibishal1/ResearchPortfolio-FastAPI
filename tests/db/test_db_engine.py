@@ -13,6 +13,7 @@ from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 from src import database
 from src.logging_config import build_handler
+from tests.db.conftest import run_ddl
 
 # More than pool_size + max_overflow, so a leaked connection would show up
 # as a pool timeout.
@@ -40,12 +41,23 @@ def _app_backends(pg) -> list:
     )
 
 
-def test_a_failed_worldcup_ingest_rolls_back_and_keeps_the_old_snapshot(api, wc_payload):
+@pytest.fixture
+def refused_row(pg):
+    """Makes the database itself refuse one valid-looking team and ticker, so
+    an ingest fails after the run row was updated and the old rows deleted,
+    inside the same transaction."""
+    tables = {"worldcup.team_probabilities": "team", "stocks.companies": "ticker"}
+    for table, column in tables.items():
+        run_ddl(pg.admin, f"ALTER TABLE {table} ADD CONSTRAINT refused_row CHECK ({column} <> %L)", "REFUSED")
+    yield "REFUSED"
+    for table in tables:
+        run_ddl(pg.admin, f"ALTER TABLE {table} DROP CONSTRAINT refused_row")
+
+
+def test_a_failed_worldcup_ingest_rolls_back_and_keeps_the_old_snapshot(api, wc_payload, refused_row):
     run_id = api.ingest("worldcup", wc_payload()).json()["run_id"]
     bad = wc_payload(timestamp="2026-06-20T23:00:00+00:00")
-    # The same team twice breaks the primary key after the run row was
-    # updated and the old rows deleted, inside the same transaction.
-    bad["team_probabilities"].append(dict(bad["team_probabilities"][0]))
+    bad["team_probabilities"].append({**bad["team_probabilities"][0], "team": refused_row})
 
     for _ in range(MORE_THAN_THE_POOL):
         assert api.ingest("worldcup", bad).status_code == 500
@@ -58,10 +70,10 @@ def test_a_failed_worldcup_ingest_rolls_back_and_keeps_the_old_snapshot(api, wc_
     assert api.ingest("worldcup", wc_payload(as_of_date="2026-06-21")).status_code == 200
 
 
-def test_a_failed_stocks_ingest_rolls_back_and_keeps_the_old_snapshot(api, st_payload):
+def test_a_failed_stocks_ingest_rolls_back_and_keeps_the_old_snapshot(api, st_payload, refused_row):
     run_id = api.ingest("stocks", st_payload()).json()["run_id"]
     bad = st_payload(timestamp="2026-11-01T23:00:00+00:00")
-    bad["companies"].append(dict(bad["companies"][0]))
+    bad["companies"].append({**bad["companies"][0], "ticker": refused_row})
 
     for _ in range(MORE_THAN_THE_POOL):
         assert api.ingest("stocks", bad).status_code == 500
@@ -73,11 +85,10 @@ def test_a_failed_stocks_ingest_rolls_back_and_keeps_the_old_snapshot(api, st_pa
     assert len(api.get("/stocks/track-record").json()["points"]) == 2
 
 
-def test_a_failed_ingest_is_logged_without_the_row_postgres_quotes(api, wc_payload):
+def test_a_failed_ingest_is_logged_without_the_row_postgres_quotes(api, wc_payload, refused_row):
     api.ingest("worldcup", wc_payload())
     bad = wc_payload(timestamp="2026-06-20T23:00:00+00:00")
-    bad["team_probabilities"].append(dict(bad["team_probabilities"][0]))
-    team = bad["team_probabilities"][0]["team"]
+    bad["team_probabilities"].append({**bad["team_probabilities"][0], "team": refused_row})
 
     stream = io.StringIO()
     handler = build_handler(stream)
@@ -88,15 +99,15 @@ def test_a_failed_ingest_is_logged_without_the_row_postgres_quotes(api, wc_paylo
         logging.getLogger().removeHandler(handler)
     log = stream.getvalue()
 
-    # Postgres reports 'Key (run_id, team)=(1, <team>) already exists.'
+    # Postgres reports 'Failing row contains (1, REFUSED, 18.5, ...).'
     assert "Unhandled exception | POST /worldcup/ingest" in log
-    assert team not in log
+    assert refused_row not in log
     assert "DETAIL" not in log
-    assert "already exists" not in log
+    assert "Failing row" not in log
     assert "database error text withheld from the log" in log
     assert "sqlalchemy.exc.IntegrityError" in log
-    assert "asyncpg.exceptions.UniqueViolationError" in log
-    assert "sqlstate 23505" in log
+    assert "asyncpg.exceptions.CheckViolationError" in log
+    assert "sqlstate 23514" in log
     assert "table team_probabilities" in log
 
 

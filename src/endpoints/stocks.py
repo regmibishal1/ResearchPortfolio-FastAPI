@@ -15,6 +15,7 @@ GET /stocks/history            A single run-level metric across every snapshot
 
 import logging
 from datetime import date, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -23,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_stocks_db
 from src.models import StocksCompany, StocksRun, StocksSector, StocksTrackRecord
+from src.param_fields import QueryText
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -223,7 +225,7 @@ async def get_latest(
 
 @router.get("/companies", response_model=CompaniesResponse)
 async def get_companies(
-    sector: str | None = Query(default=None, description="Filter to one sector ETF code"),
+    sector: Annotated[QueryText | None, Query(description="Filter to one sector ETF code")] = None,
     limit: int = Query(default=200, ge=1, le=1000),
     as_of_date: date | None = Query(default=None),
     db: AsyncSession = Depends(get_stocks_db),
@@ -243,7 +245,7 @@ async def get_companies(
 
 @router.get("/company/{ticker}", response_model=CompanyDetailResponse)
 async def get_company(
-    ticker: str,
+    ticker: QueryText,
     db: AsyncSession = Depends(get_stocks_db),
 ):
     """One company's latest signal plus its history across every snapshot."""

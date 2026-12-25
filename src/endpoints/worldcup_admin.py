@@ -10,15 +10,25 @@ POST /worldcup/ingest    push a snapshot from a remote pipeline runner
 """
 
 import logging
-from datetime import date, datetime
+from datetime import date
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_writer_db
-from src.ingest_fields import Count, Finite, JsonObject, Numeric7_1, PositiveCount
+from src.ingest_fields import (
+    Count,
+    Finite,
+    JsonObject,
+    Numeric7_1,
+    PositiveCount,
+    SnapshotPayload,
+    Timestamp,
+    unique_by,
+)
 from src.ingest_fields import to_json as _json
 
 logger = logging.getLogger(__name__)
@@ -34,10 +44,19 @@ class IngestRunMeta(BaseModel):
     label: str | None = Field(default=None, max_length=64)
     n_simulations: PositiveCount
     n_played_matches_locked: Count
-    run_timestamp_utc: datetime
+    run_timestamp_utc: Timestamp
     # Free-form analytics blobs (report_card, scenarios). Stored in the
     # runs.metadata JSONB column; optional for backwards compatibility.
     metadata: JsonObject = {}
+
+    @field_validator("metadata")
+    @classmethod
+    def _served_blobs_are_objects(cls, value: dict) -> dict:
+        # Each of these has its own read route, which answers an object or null.
+        for name in ("report_card", "scenarios", "retrospective"):
+            if not isinstance(value.get(name), dict | None):
+                raise ValueError(f"{name} must be an object or null")
+        return value
 
 
 class IngestTeamProb(BaseModel):
@@ -107,11 +126,13 @@ class IngestPlayedMatch(BaseModel):
     group_name: str | None = Field(default=None, max_length=2)
 
 
-class IngestPayload(BaseModel):
+class IngestPayload(SnapshotPayload):
     meta: IngestRunMeta
-    team_probabilities: list[IngestTeamProb] = Field(min_length=1)
+    team_probabilities: Annotated[list[IngestTeamProb], Field(min_length=1), unique_by("team")]
     bracket: IngestBracket
-    played_matches: list[IngestPlayedMatch] = []
+    played_matches: Annotated[
+        list[IngestPlayedMatch], unique_by("match_date", "home_team", "away_team")
+    ] = []
 
 
 class IngestResponse(BaseModel):

@@ -10,7 +10,8 @@ POST /stocks/ingest    push an analysis snapshot from the stocks pipeline
 """
 
 import logging
-from datetime import date, datetime
+from datetime import date
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -18,7 +19,17 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_stocks_writer_db
-from src.ingest_fields import Count, Finite, Int32, JsonObject, Numeric12_5, PositiveCount
+from src.ingest_fields import (
+    Count,
+    Finite,
+    Int32,
+    JsonObject,
+    Numeric12_5,
+    PositiveCount,
+    SnapshotPayload,
+    Timestamp,
+    unique_by,
+)
 from src.ingest_fields import to_json as _json
 
 logger = logging.getLogger(__name__)
@@ -35,7 +46,7 @@ class IngestRunMeta(BaseModel):
     n_events: Count
     start_date: date
     end_date: date
-    run_timestamp_utc: datetime
+    run_timestamp_utc: Timestamp
     # Headline walk-forward evaluation numbers. Free-form so the report format
     # can evolve without a migration; stored in the runs.metrics JSONB. Only
     # numbers (or null): the read routes and /history treat them as floats.
@@ -74,11 +85,11 @@ class IngestTrackRecord(BaseModel):
     n: Int32 | None = None
 
 
-class IngestPayload(BaseModel):
+class IngestPayload(SnapshotPayload):
     meta: IngestRunMeta
-    sectors: list[IngestSector] = []
-    companies: list[IngestCompany] = Field(min_length=1)
-    track_record: list[IngestTrackRecord] = []
+    sectors: Annotated[list[IngestSector], unique_by("sector")] = []
+    companies: Annotated[list[IngestCompany], Field(min_length=1), unique_by("ticker")]
+    track_record: Annotated[list[IngestTrackRecord], unique_by("period_label")] = []
 
 
 class IngestResponse(BaseModel):

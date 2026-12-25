@@ -1,12 +1,14 @@
-"""Number and JSON types for the ingest payloads, matched to where each value
+"""Field types and checks for the ingest payloads, matched to where each value
 is stored, and the serializer for their JSONB columns. A value the column,
 the JSONB or the JSON answers cannot hold is refused with a 422 when the
 payload is read, instead of failing the insert.
 """
 import json
-from typing import Annotated
+import re
+from datetime import datetime, timezone
+from typing import Annotated, Any
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 # No NaN or infinity: Postgres JSONB rejects them and JSON answers cannot
 # carry them.
@@ -36,6 +38,78 @@ def _plain_json(value: dict) -> dict:
 
 # A free-form object stored as JSONB.
 JsonObject = Annotated[dict, AfterValidator(_plain_json)]
+
+
+def _in_utc_range(value: datetime) -> datetime:
+    try:
+        value.astimezone(timezone.utc)
+    except OverflowError:
+        raise ValueError("is out of range once converted to UTC")
+    return value
+
+
+# timestamptz: the driver converts to UTC, which fails for the first and last
+# hours a datetime can hold.
+Timestamp = Annotated[datetime, AfterValidator(_in_utc_range)]
+
+
+def unique_by(*fields: str) -> AfterValidator:
+    """A check for a list of rows whose primary key is the run and `fields`:
+    the same key twice is refused, naming the first repeat."""
+
+    def check(rows: list) -> list:
+        seen = set()
+        for row in rows:
+            key = tuple(getattr(row, field) for field in fields)
+            if key in seen:
+                named = ", ".join(f"{field} {str(value)!r}" for field, value in zip(fields, key))
+                raise ValueError(f"has more than one row for {named}")
+            seen.add(key)
+        return rows
+
+    return AfterValidator(check)
+
+
+# A NUL, or half of a surrogate pair (whole pairs are one character by now).
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+
+
+def _path_to(node: tuple | None) -> str:
+    keys = []
+    while node is not None:
+        node, key = node
+        keys.append(key)
+    # Enough to find the spot; a value can sit thousands of levels deep.
+    return ".".join(ascii(k) if isinstance(k, str) and not k.isidentifier() else str(k) for k in keys[::-1][:8])
+
+
+def refuse_unstorable_text(payload: Any) -> Any:
+    """Postgres takes neither character in text or JSONB, so one anywhere in
+    the payload, keys included, would fail the insert. Checked once on the
+    parsed body, because the bracket and the metadata are free-form. A loop
+    rather than recursion: a deeply nested blob is allowed."""
+    pending: list[tuple[Any, tuple | None]] = [(payload, None)]
+    while pending:
+        value, at = pending.pop()
+        if isinstance(value, str):
+            if _UNSTORABLE.search(value):
+                raise ValueError(f"text at {_path_to(at)} has a NUL or half a surrogate pair")
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                pending.append((key, (at, key)))
+                pending.append((item, (at, key)))
+        elif isinstance(value, list):
+            pending.extend((item, (at, i)) for i, item in enumerate(value))
+    return payload
+
+
+class SnapshotPayload(BaseModel):
+    """Base of both ingest payloads."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _text_can_be_stored(cls, payload: Any) -> Any:
+        return refuse_unstorable_text(payload)
 
 
 def to_json(value) -> str:

@@ -19,8 +19,9 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_stocks_writer_db, get_writer_db
-from src.session_check import has_live_admin_session
 from src.models import StocksRun, WorldCupRun
+from src.param_fields import RowId
+from src.session_check import has_live_admin_session
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ async def _delete(db: AsyncSession, model, run_id: int, admin: dict, kind: str) 
 
 @router.delete("/worldcup/runs/{run_id}", status_code=204)
 async def delete_worldcup_run(
-    run_id: int,
+    run_id: RowId,
     admin: dict = Depends(has_live_admin_session),
     db: AsyncSession = Depends(get_writer_db),
 ) -> None:
@@ -53,7 +54,7 @@ async def delete_worldcup_run(
 
 @router.delete("/stocks/runs/{run_id}", status_code=204)
 async def delete_stocks_run(
-    run_id: int,
+    run_id: RowId,
     admin: dict = Depends(has_live_admin_session),
     db: AsyncSession = Depends(get_stocks_writer_db),
 ) -> None:

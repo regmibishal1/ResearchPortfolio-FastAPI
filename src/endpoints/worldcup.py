@@ -14,7 +14,7 @@ GET /worldcup/played-matches  Locked group-stage results for a run
 
 import logging
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -28,6 +28,7 @@ from src.models import (
     WorldCupRun,
     WorldCupTeamProbability,
 )
+from src.param_fields import QueryText
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -213,7 +214,7 @@ def _run_to_meta(run: WorldCupRun) -> RunMeta:
 # ---------------------------------------------------------------------------
 @router.get("/latest", response_model=LatestResponse)
 async def get_latest(
-    tournament: str = Query(default="2026", description="Tournament key"),
+    tournament: Annotated[QueryText, Query(description="Tournament key")] = "2026",
     limit: int = Query(default=48, ge=1, le=200, description="Top-N teams to return"),
     as_of_date: date | None = Query(
         default=None, description="Pin to a specific snapshot date instead of the latest"
@@ -249,7 +250,7 @@ async def get_latest(
 
 @router.get("/bracket", response_model=BracketResponse)
 async def get_bracket(
-    tournament: str = Query(default="2026"),
+    tournament: QueryText = "2026",
     as_of_date: date | None = Query(
         default=None, description="Pin to a specific snapshot date instead of the latest"
     ),
@@ -286,7 +287,7 @@ async def get_bracket(
 
 @router.get("/report-card", response_model=ReportCardResponse)
 async def get_report_card(
-    tournament: str = Query(default="2026"),
+    tournament: QueryText = "2026",
     as_of_date: date | None = Query(
         default=None, description="Pin to a specific snapshot date instead of the latest"
     ),
@@ -303,7 +304,7 @@ async def get_report_card(
 
 @router.get("/scenarios", response_model=ScenariosResponse)
 async def get_scenarios(
-    tournament: str = Query(default="2026"),
+    tournament: QueryText = "2026",
     as_of_date: date | None = Query(
         default=None, description="Pin to a specific snapshot date instead of the latest"
     ),
@@ -320,7 +321,7 @@ async def get_scenarios(
 
 @router.get("/retrospective", response_model=RetrospectiveResponse)
 async def get_retrospective(
-    tournament: str = Query(default="2026"),
+    tournament: QueryText = "2026",
     as_of_date: date | None = Query(
         default=None, description="Pin to a specific snapshot date instead of the latest"
     ),
@@ -337,12 +338,11 @@ async def get_retrospective(
 
 @router.get("/history", response_model=HistoryResponse)
 async def get_history(
-    tournament: str = Query(default="2026"),
+    tournament: QueryText = "2026",
     stage: StageLiteral = Query(default="winner", description="Which probability column to return"),
-    teams: str | None = Query(
-        default=None,
+    teams: Annotated[QueryText | None, Query(
         description="Comma-separated team names. If omitted, returns the top 10 teams by latest winner_pct.",
-    ),
+    )] = None,
     db: AsyncSession = Depends(get_db),
 ):
     """Per-team probability series across every archived snapshot.
@@ -408,7 +408,7 @@ async def get_history(
 
 @router.get("/played-matches", response_model=PlayedMatchesResponse)
 async def get_played_matches(
-    tournament: str = Query(default="2026"),
+    tournament: QueryText = "2026",
     db: AsyncSession = Depends(get_db),
 ):
     """Locked group-stage results from the most recent snapshot."""

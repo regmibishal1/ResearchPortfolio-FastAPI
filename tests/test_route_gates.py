@@ -55,6 +55,7 @@ def _ids(case) -> str:
 
 GATED = [r for r in _routes() if r[1] not in OPEN]
 WRITING = [r for r in _routes() if _calls(r[2].dependant) & WRITERS]
+DASHBOARD = [r for r in _routes() if r[1].startswith("/manage")]
 
 
 @pytest.fixture(autouse=True)
@@ -90,3 +91,17 @@ def test_a_route_that_writes_refuses_the_api_key_and_a_signed_in_user(method, pa
     ):
         response = client.request(method, _url(path), json={}, headers=headers)
         assert response.status_code in (401, 403), (headers.keys(), response.text)
+
+
+@pytest.mark.parametrize("method,path,route", DASHBOARD, ids=list(map(_ids, DASHBOARD)))
+def test_a_dashboard_route_refuses_anyone_but_an_admin(method, path, route):
+    user = jwt.encode(
+        {"sub": "someone", "typ": "access", "role": "USER", "exp": int(time.time()) + 60},
+        base64.b64decode(SECRET),
+        algorithm="HS256",
+    )
+    key_only = client.request(method, _url(path), headers={"X-API-Key": API_KEY})
+    signed_in = client.request(
+        method, _url(path), headers={"X-API-Key": API_KEY, "Authorization": f"Bearer {user}"}
+    )
+    assert (key_only.status_code, signed_in.status_code) == (401, 403)
