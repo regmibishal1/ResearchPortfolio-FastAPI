@@ -68,12 +68,13 @@ def _delete(path: str = "/manage/worldcup/runs/5", token: str | None = None):
 
 
 def test_a_confirmed_admin_session_may_delete(authapi, writer):
-    assert _delete().status_code == 404  # the fake session has no such run
+    token = _token()
+    assert _delete(token=token).status_code == 404  # the fake session has no such run
     assert writer.touched
     [(request, timeout)] = authapi.requests
     assert request.full_url == "http://authapi.test:8080/api/v1/user"
     assert request.get_method() == "GET"
-    assert request.get_header("Authorization") == f"Bearer {_token()}"
+    assert request.get_header("Authorization") == f"Bearer {token}"
     assert request.get_header("X-api-key") == "authapi-key-for-tests"
     assert timeout == session_check.TIMEOUT
 
