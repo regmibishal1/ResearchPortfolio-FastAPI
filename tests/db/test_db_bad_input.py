@@ -41,3 +41,17 @@ def test_the_largest_possible_id_is_looked_up(api, authapi):
     assert api.manage_get("/worldcup/diff", before=2**63 - 1, after=1).status_code == 404
     assert api.manage_delete(f"/worldcup/runs/{2**63 - 1}").status_code == 404
     assert api.manage_delete(f"/stocks/runs/{2**63 - 1}").status_code == 404
+
+
+def test_a_refused_snapshot_is_a_422_that_does_not_echo_it(api, wc_payload, st_payload):
+    stocks = st_payload()
+    stocks["companies"].append(dict(stocks["companies"][0]))
+    worldcup = wc_payload()
+    worldcup["bracket"]["best_thirds"] = ["a\x00b"]
+    for kind, payload, where in (("stocks", stocks, ["body", "companies"]), ("worldcup", worldcup, ["body"])):
+        response = api.ingest(kind, payload)
+        assert response.status_code == 422, response.text
+        [error] = response.json()["detail"]
+        assert error["loc"] == where
+        assert "input" not in error
+        assert api.get(f"/{kind}/latest").status_code == 404
