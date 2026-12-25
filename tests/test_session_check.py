@@ -1,6 +1,7 @@
 """Before a delete the AuthAPI must confirm the session and the ADMIN role;
 anything short of that refuses the delete and leaves the data alone."""
 import base64
+import http.client
 import os
 import socket
 import sys
@@ -104,6 +105,9 @@ def test_an_ended_session_is_refused(authapi, writer):
     urllib.error.URLError(ConnectionRefusedError(111, "Connection refused")),
     urllib.error.URLError(socket.gaierror(-2, "Name or service not known")),
     ConnectionResetError(104, "reset"),
+    http.client.InvalidURL("nonnumeric port: 'x'"),
+    http.client.BadStatusLine("not http"),
+    http.client.IncompleteRead(b"{"),
 ])
 def test_no_answer_from_the_authapi_refuses_the_delete(authapi, writer, failure):
     authapi.fail = failure
@@ -140,6 +144,15 @@ def test_without_the_authapi_settings_nothing_can_be_deleted(authapi, writer, mo
     monkeypatch.setenv(missing, "")
     assert _delete().status_code == 503
     assert authapi.requests == []
+    assert not writer.touched
+
+
+def test_a_url_with_a_bad_port_refuses_the_delete(authapi, writer, monkeypatch):
+    # The real opener: it fails on the port before it connects anywhere.
+    real = urllib.request.build_opener(urllib.request.ProxyHandler({}), session_check._NoRedirect())
+    monkeypatch.setattr(session_check, "_opener", real)
+    monkeypatch.setenv(session_check.AUTHAPI_URL_ENV, "http://authapi.test:80x/api/v1")
+    assert _delete().status_code == 503
     assert not writer.touched
 
 

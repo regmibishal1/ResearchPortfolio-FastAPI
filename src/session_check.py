@@ -10,6 +10,7 @@ Anything else, including no answer within a few seconds, refuses the delete.
 AUTHAPI_INTERNAL_URL   base URL of the AuthAPI, e.g. http://authapi:8080/api/v1
 RP_AUTHAPI_API_KEY     the AuthAPI's X-API-Key, which it wants on every call
 """
+import http.client
 import json
 import logging
 import os
@@ -95,8 +96,10 @@ def has_live_admin_session(
             )
         logger.error("Session check: the AuthAPI answered %s", error.code)
         raise _unconfirmed()
-    except (OSError, ValueError) as error:
-        # URLError, timeouts and refused connections are all OSErrors.
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        # URLError, timeouts and refused connections are all OSErrors. A bad
+        # port in the URL, an answer that is not HTTP and one cut off halfway
+        # are HTTPExceptions.
         logger.error("Session check: could not reach the AuthAPI (%s)", type(error).__name__)
         raise _unconfirmed()
 
