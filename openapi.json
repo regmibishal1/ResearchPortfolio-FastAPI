@@ -3090,7 +3090,7 @@
     },
     "/stocks/ingest": {
       "post": {
-        "description": "Push an analysis snapshot into the stocks schema.\n\nIdempotent: re-posting the same (as_of_date, label), unlabeled included,\nupserts the run row and replaces every satellite row inside one\ntransaction.",
+        "description": "Push an analysis snapshot into the stocks schema.\n\nIdempotent: re-posting the same (as_of_date, label), unlabeled included,\nupserts the run row and replaces every satellite row inside one\ntransaction. A metric or metadata key the payload leaves out keeps its\nstored value; sending null clears it.",
         "operationId": "ingest_snapshot_stocks_ingest_post",
         "requestBody": {
           "content": {
@@ -3406,7 +3406,7 @@
     },
     "/worldcup/ingest": {
       "post": {
-        "description": "Push a prediction snapshot into the worldcup schema.\n\nIdempotent: re-posting the same (tournament_key, as_of_date, label)\nupserts the run row and replaces every satellite row inside one\ntransaction. Used both by the workstation primary path and the NAS\nfallback container.",
+        "description": "Push a prediction snapshot into the worldcup schema.\n\nIdempotent: re-posting the same (tournament_key, as_of_date, label)\nupserts the run row and replaces every satellite row inside one\ntransaction. Used both by the workstation primary path and the NAS\nfallback container.\n\nWhat a payload leaves out of the optional data is kept from the stored\nsnapshot: each key of the metadata, and the match details as long as the\nbracket still has the same pairings. Sending null clears it.",
         "operationId": "ingest_snapshot_worldcup_ingest_post",
         "requestBody": {
           "content": {

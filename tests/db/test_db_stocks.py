@@ -177,3 +177,14 @@ def test_an_empty_label_replaces_the_unlabeled_run(api, st_payload):
 def test_reads_may_be_cached_for_a_few_minutes_only(api, st_payload):
     _ingest(api, st_payload())
     assert api.get("/stocks/latest").headers["cache-control"] == "public, max-age=300, stale-while-revalidate=60"
+
+
+def test_a_repush_keeps_the_metrics_it_leaves_out(api, st_payload):
+    def metrics():
+        return api.get("/stocks/latest").json()["run"]["metrics"]
+
+    _ingest(api, st_payload(metrics={"ic_t": 2.5, "ic_mean": 0.05}))
+    _ingest(api, st_payload(metrics={}))
+    assert metrics() == {"ic_t": 2.5, "ic_mean": 0.05}
+    _ingest(api, st_payload(metrics={"ic_t": 3.0, "ic_mean": None}))
+    assert metrics() == {"ic_t": 3.0, "ic_mean": None}

@@ -228,3 +228,58 @@ def test_the_later_run_wins_when_two_carry_the_same_timestamp(api, pg, wc_payloa
             assert api.get(f"/worldcup/{path}").json()["run"]["id"] == rerun
         points = api.get("/worldcup/history", teams="Spain").json()["series"][0]["points"]
         assert [p["label"] for p in points] == [None, "evening"]
+
+
+BLOBS = {"report_card": {"accuracy": 0.61}, "scenarios": {"matches": [1]}, "retrospective": {"complete": True}}
+
+
+def _blobs(api) -> dict:
+    return {
+        "report_card": api.get("/worldcup/report-card").json()["report_card"],
+        "scenarios": api.get("/worldcup/scenarios").json()["scenarios"],
+        "retrospective": api.get("/worldcup/retrospective").json()["retrospective"],
+    }
+
+
+def test_a_repush_keeps_the_analytics_it_leaves_out(api, wc_payload):
+    run_id = _ingest(api, wc_payload(metadata=BLOBS))
+    without = wc_payload()
+    del without["meta"]["metadata"]
+    assert _ingest(api, without) == run_id
+    assert _blobs(api) == BLOBS
+
+    _ingest(api, wc_payload(metadata={"report_card": {"accuracy": 0.62}}))
+    assert _blobs(api) == {**BLOBS, "report_card": {"accuracy": 0.62}}
+
+
+def test_a_repush_can_still_clear_the_analytics(api, wc_payload):
+    _ingest(api, wc_payload(metadata=BLOBS))
+    _ingest(api, wc_payload(metadata={"scenarios": None}))
+    assert _blobs(api) == {**BLOBS, "scenarios": None}
+
+
+def test_a_repush_keeps_match_details_only_for_the_same_pairings(api, wc_payload):
+    def details():
+        return api.get("/worldcup/bracket").json()["match_details"]
+
+    _ingest(api, wc_payload())
+    stored = details()
+    assert stored["Final"][0]["teams"] == ["Spain", "France"]
+    _ingest(api, wc_payload(match_details=False))
+    assert details() == stored
+
+    cleared = wc_payload(match_details=False)
+    cleared["bracket"]["match_details"] = None
+    _ingest(api, cleared)
+    assert details() is None
+
+    _ingest(api, wc_payload())
+    _ingest(api, wc_payload(match_details=False, teams={"Germany": 30.0, "Spain": 10.0}, champion="Germany"))
+    assert details() is None
+
+
+def test_another_snapshot_never_borrows_the_stored_analytics(api, wc_payload):
+    _ingest(api, wc_payload(metadata=BLOBS))
+    _ingest(api, wc_payload(as_of_date="2026-06-21", match_details=False))
+    assert _blobs(api) == dict.fromkeys(BLOBS)
+    assert api.get("/worldcup/bracket").json()["match_details"] is None

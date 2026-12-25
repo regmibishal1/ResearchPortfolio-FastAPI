@@ -16,6 +16,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_writer_db
@@ -156,6 +157,10 @@ async def ingest_snapshot(
     upserts the run row and replaces every satellite row inside one
     transaction. Used both by the workstation primary path and the NAS
     fallback container.
+
+    What a payload leaves out of the optional data is kept from the stored
+    snapshot: each key of the metadata, and the match details as long as the
+    bracket still has the same pairings. Sending null clears it.
     """
     logger.info(
         "ingest_snapshot tournament=%s as_of=%s label=%s teams=%d played=%d",
@@ -180,7 +185,7 @@ async def ingest_snapshot(
                     SET n_simulations           = EXCLUDED.n_simulations,
                         n_played_matches_locked = EXCLUDED.n_played_matches_locked,
                         run_timestamp_utc       = EXCLUDED.run_timestamp_utc,
-                        metadata                = EXCLUDED.metadata
+                        metadata                = runs.metadata || EXCLUDED.metadata
                 RETURNING id
                 """
             ),
@@ -197,6 +202,29 @@ async def ingest_snapshot(
         run_id: int = result.scalar_one()
 
         # --- 2. Replace satellite tables for this run ---
+        b = payload.bracket
+        rounds = {
+            "r32": _json(b.r32),
+            "r16": _json(b.r16),
+            "qf": _json(b.qf),
+            "sf": _json(b.sf),
+            "fp": _json(b.final_pair),
+        }
+        kept_details = None
+        if "match_details" not in b.model_fields_set:
+            kept = await db.execute(
+                text(
+                    """
+                    SELECT match_details FROM worldcup.brackets
+                    WHERE run_id = :rid
+                      AND r32 = CAST(:r32 AS jsonb) AND r16 = CAST(:r16 AS jsonb)
+                      AND qf = CAST(:qf AS jsonb) AND sf = CAST(:sf AS jsonb)
+                      AND final_pair = CAST(:fp AS jsonb)
+                    """
+                ).columns(match_details=JSONB),
+                {"rid": run_id, **rounds},
+            )
+            kept_details = kept.scalar_one_or_none()
         for table in ("team_probabilities", "brackets", "played_matches"):
             await db.execute(
                 text(f"DELETE FROM worldcup.{table} WHERE run_id = :rid"),
@@ -227,11 +255,10 @@ async def ingest_snapshot(
         )
 
         # --- 4. Bracket ---
-        b = payload.bracket
         # Serialize match_details Pydantic models to plain dicts for JSONB
-        # storage. None if the payload didn't include them (old snapshots).
+        # storage. None if there are none to store (old snapshots).
         if b.match_details is None:
-            md_json = None
+            md_json = None if kept_details is None else _json(kept_details)
         else:
             md_json = _json(
                 {
@@ -256,11 +283,7 @@ async def ingest_snapshot(
                 "rid": run_id,
                 "gw": _json(b.group_winners),
                 "bt": _json(b.best_thirds),
-                "r32": _json(b.r32),
-                "r16": _json(b.r16),
-                "qf": _json(b.qf),
-                "sf": _json(b.sf),
-                "fp": _json(b.final_pair),
+                **rounds,
                 "champ": b.champion,
                 "md": md_json,
             },
